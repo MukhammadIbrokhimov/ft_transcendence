@@ -10,7 +10,36 @@ _TODO (SCRUM-n): final feature overview once S4 is feature-complete._
 
 ## Instructions
 
-_TODO (SCRUM-1): prerequisites, `.env` setup and `make up` usage._
+### Prerequisites
+
+- Docker 24 or newer with the Compose v2 plugin (`docker compose version`)
+- `make`
+- Port 8443 free on the host (or set another `HTTPS_PORT` in `.env`)
+- For `make lint` / `make test`: `uv` and `pnpm` 10 on the host
+
+### Configuration
+
+Optional: `cp .env.example .env` and edit it. `make up` creates `.env` from `.env.example` if it is missing. The example values are for local development only; never commit `.env`. If you change `HTTPS_PORT`, update `CSRF_TRUSTED_ORIGINS` to match.
+
+### Run
+
+```
+make up
+```
+
+Open <https://localhost:8443> and accept the self-signed certificate warning (the certificate is generated on first start). The page shows the backend health, and `https://localhost:8443/api/health` returns `{"status":"ok","db":"ok"}`.
+
+### Other commands
+
+| Command | What it does |
+|---|---|
+| `make smoke` | checks `/api/health` and `/` through the proxy (waits up to 90 s) |
+| `make logs` / `make ps` | follow logs / list containers |
+| `make test` | backend pytest (in a container on the compose network) and frontend vitest |
+| `make lint` | ruff + mypy and eslint + prettier + tsc |
+| `make down` | stop the stack, keep the database |
+| `make clean` | stop the stack and delete volumes (database, certificate) |
+| `make re` | `make clean` then `make up` |
 
 ## Resources
 
