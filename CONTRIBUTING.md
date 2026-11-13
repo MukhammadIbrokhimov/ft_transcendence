@@ -62,6 +62,13 @@ Backend tests need Postgres (`make up` starts it).
 - Teammates still review each other's PRs informally: comments and questions are welcome
   even though only the lead's approval unblocks the merge.
 
+## Merge rules
+
+`main` is protected by two rulesets. `main-checks` requires the `ci-ok` check, linear
+history, and blocks force-push and deletion, with no bypass for anyone. `main-review`
+requires one approval from the code owner and resolved conversations, squash only; the lead
+can bypass it for own PRs, but only through a PR. Direct pushes to `main` are rejected.
+
 ## Secrets
 
 Never commit `.env` or any real credential. Add new variables to `.env.example` with a
