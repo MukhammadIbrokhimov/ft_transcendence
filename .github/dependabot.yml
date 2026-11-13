@@ -39,3 +39,11 @@ updates:
     groups:
       frontend-images:
         patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /infra/nginx
+    schedule:
+      interval: weekly
+    groups:
+      proxy-images:
+        patterns: ["*"]
