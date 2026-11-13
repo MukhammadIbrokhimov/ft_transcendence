@@ -1,0 +1,22 @@
+name: Task
+description: A piece of work tracked in Jira
+labels: [task]
+body:
+  - type: input
+    id: jira
+    attributes:
+      label: Jira key
+      placeholder: SCRUM-42
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What needs doing
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      placeholder: "- [ ] ..."
