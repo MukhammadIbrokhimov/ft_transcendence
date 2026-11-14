@@ -37,7 +37,7 @@ Open <https://localhost:8443> and click through the self-signed cert warning. Th
 |---|---|
 | `make smoke` | checks `/api/health` and `/` through the proxy (waits up to 90 s) |
 | `make logs` / `make ps` | follow logs / list containers |
-| `make test` | backend pytest and frontend vitest |
+| `make test` | backend pytest and frontend vitest (leaves `db` running; `make down` stops it) |
 | `make lint` | ruff, mypy, eslint, prettier, tsc |
 | `make down` | stop everything, keep the database |
 | `make clean` | stop everything and delete volumes (database, cert) |
@@ -63,7 +63,7 @@ _TODO (SCRUM-26): responsibilities in detail._
 
 We plan in Jira (project `SCRUM`). One-week sprints, S0 to Freeze, 2026-11-16 to 2026-12-31. PRs and reviews happen on GitHub.
 
-Branches look like `feat/SCRUM-12-short-desc`, PR titles like `SCRUM-12: ...`. We use Conventional Commits.
+Branches look like `feat/SCRUM-12-short-desc`, PR titles like `SCRUM-12: ...`. Branch commits use Conventional Commits; the squash commit on `main` takes the PR title.
 
 _TODO (SCRUM-26): meeting cadence, tools and how work was split._
 
