@@ -43,10 +43,7 @@ Open <https://localhost:8443> and accept the self-signed certificate warning (th
 
 ## Resources
 
-- Subject: [`docs/subject.pdf`](docs/subject.pdf) (v21.2)
-- Project brief: [`docs/idea.md`](docs/idea.md)
-- Architecture decisions: [`docs/adr/`](docs/adr/)
-- Deployment notes: [`docs/deployment.md`](docs/deployment.md)
+Design notes and ADRs are kept locally by the team.
 
 **AI usage:** _TODO (SCRUM-n): which AI tools were used, for which tasks and parts of the project._
 
