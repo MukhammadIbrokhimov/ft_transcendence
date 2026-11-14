@@ -48,7 +48,7 @@ Backend tests need Postgres (`make up` starts it).
 
 1. Push your branch and open a PR against `main`.
 2. Title: `SCRUM-<n>: <summary>`, e.g. `SCRUM-42: paddle collision`.
-3. Fill in the PR template (Jira link, what/why, how tested, screenshots for UI).
+3. In the description: Jira link, what and why, how you tested it, screenshots for UI.
 4. Keep PRs small: one ticket, one PR.
 5. Move the Jira ticket to review.
 
