@@ -5,7 +5,7 @@ from a Jira ticket in project `SCRUM` (https://42berlin.atlassian.net).
 
 ## Branches
 
-`(feat|fix|chore|docs)/SCRUM-<n>-short-desc`, branched from `main`.
+`(feat|fix|chore|docs|refactor|test|ci)/SCRUM-<n>-short-desc`, branched from `main`.
 
 ```
 feat/SCRUM-42-paddle-collision
@@ -26,9 +26,11 @@ fix(auth): keep session after OAuth redirect SCRUM-57
 Types: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `ci`. Scope is the area
 (`game`, `auth`, `chat`, `infra`, `frontend`, `backend`, ...).
 
+These rules apply to the commits on your branch. The squash commit on `main` takes the PR title.
+
 ## Local checks
 
-Run these before pushing; CI runs the same:
+Run these before pushing; CI runs them plus `pnpm build`, a migrations check and `make up && make smoke`:
 
 ```
 make lint
@@ -66,8 +68,9 @@ Backend tests need Postgres, which isn't published to the host; run them with `m
 
 `main` is protected by two rulesets. `main-checks` requires the `ci-ok` check, linear
 history, and blocks force-push and deletion, with no bypass for anyone. `main-review`
-requires one approval from the code owner and resolved conversations, squash only; the lead
-can bypass it for own PRs, but only through a PR. Direct pushes to `main` are rejected.
+requires one approval from the code owner and resolved conversations, squash only; pushing
+after an approval dismisses it. The lead can bypass it for own PRs, but only through a PR.
+Direct pushes to `main` are rejected.
 
 ## Secrets
 

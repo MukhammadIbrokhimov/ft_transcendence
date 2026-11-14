@@ -23,6 +23,9 @@ updates:
     directory: /frontend
     schedule:
       interval: weekly
+    # pnpm refuses versions younger than its 3-day minimumReleaseAge
+    cooldown:
+      default-days: 3
     groups:
       frontend:
         patterns: ["*"]
@@ -63,3 +66,16 @@ updates:
     groups:
       proxy-images:
         patterns: ["*"]
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      compose-images:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+      - dependency-name: redis
+        update-types: ["version-update:semver-major"]

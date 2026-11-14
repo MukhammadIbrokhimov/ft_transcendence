@@ -27,7 +27,9 @@ clean:
 	$(COMPOSE) down -v --remove-orphans
 	-docker volume rm -f ft_transcendence_uv-cache >/dev/null 2>&1
 
-re: clean up
+re:
+	$(MAKE) clean
+	$(MAKE) up
 
 test: test-backend test-frontend
 
