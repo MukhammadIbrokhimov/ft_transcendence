@@ -15,6 +15,9 @@ updates:
     groups:
       backend:
         patterns: ["*"]
+    ignore:
+      - dependency-name: django
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: npm
     directory: /frontend
@@ -31,6 +34,9 @@ updates:
     groups:
       backend-images:
         patterns: ["*"]
+    ignore:
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: docker
     directory: /frontend
@@ -39,6 +45,9 @@ updates:
     groups:
       frontend-images:
         patterns: ["*"]
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
     directory: /infra/nginx
