@@ -51,11 +51,11 @@ Open <https://localhost:8443> and click through the self-signed cert warning. Th
 
 | Member | Role |
 |---|---|
-| MukhammadIbrokhimov | Tech Lead / Architect, Product Owner, Scrum Master |
-| WaPoco | Developer: game engine, remote play, AI opponent |
-| Gmasfisch | Developer: auth, user management, OAuth, real-time infrastructure |
-| ca-atcode | Developer: database schema, ORM, REST API, statistics |
-| habibma | Developer: frontend, game rendering, legal pages |
+| [MukhammadIbrokhimov](https://github.com/MukhammadIbrokhimov) | Tech Lead / Architect, Product Owner, Scrum Master |
+| [WaPoco](https://github.com/WaPoco) | Developer: game engine, remote play, AI opponent |
+| [Gmasfisch](https://github.com/Gmasfisch) | Developer: auth, user management, OAuth, real-time infrastructure |
+| [ca-atcode](https://github.com/ca-atcode) | Developer: database schema, ORM, REST API, statistics |
+| [habibma](https://github.com/habibma) | Developer: frontend, game rendering, legal pages |
 
 _TODO (SCRUM-26): responsibilities in detail._
 
@@ -88,17 +88,17 @@ _TODO (SCRUM-27): features with owner per feature._
 
 | Module | Type | Pts | Owner |
 |---|---|---|---|
-| Web-based game (Pong) | Major | 2 | WaPoco (engine) + habibma (render) |
-| Remote players | Major | 2 | WaPoco |
-| AI opponent | Major | 2 | WaPoco |
-| Real-time features (WebSockets) | Major | 2 | Gmasfisch |
-| Tournament system | Minor | 1 | Gmasfisch (backend) + habibma (UI) |
-| Game customization | Minor | 1 | habibma (UI/themes) + WaPoco (engine hooks) |
-| Standard user management | Major | 2 | Gmasfisch + habibma |
-| OAuth 2.0 (GitHub) | Minor | 1 | Gmasfisch |
+| Web-based game (Pong) | Major | 2 | [WaPoco](https://github.com/WaPoco) (engine) + [habibma](https://github.com/habibma) (render) |
+| Remote players | Major | 2 | [WaPoco](https://github.com/WaPoco) |
+| AI opponent | Major | 2 | [WaPoco](https://github.com/WaPoco) |
+| Real-time features (WebSockets) | Major | 2 | [Gmasfisch](https://github.com/Gmasfisch) |
+| Tournament system | Minor | 1 | [Gmasfisch](https://github.com/Gmasfisch) (backend) + [habibma](https://github.com/habibma) (UI) |
+| Game customization | Minor | 1 | [habibma](https://github.com/habibma) (UI/themes) + [WaPoco](https://github.com/WaPoco) (engine hooks) |
+| Standard user management | Major | 2 | [Gmasfisch](https://github.com/Gmasfisch) + [habibma](https://github.com/habibma) |
+| OAuth 2.0 (GitHub) | Minor | 1 | [Gmasfisch](https://github.com/Gmasfisch) |
 | Frameworks frontend + backend | Major | 2 | all |
-| ORM | Minor | 1 | ca-atcode |
-| Game statistics & match history | Minor | 1 | ca-atcode + habibma |
+| ORM | Minor | 1 | [ca-atcode](https://github.com/ca-atcode) |
+| Game statistics & match history | Minor | 1 | [ca-atcode](https://github.com/ca-atcode) + [habibma](https://github.com/habibma) |
 | **Total** | | **17** | |
 
 _TODO (SCRUM-27, SCRUM-52, SCRUM-80): implementation notes and justification per module._
