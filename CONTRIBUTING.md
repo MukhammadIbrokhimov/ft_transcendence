@@ -38,11 +38,11 @@ make test
 Per service:
 
 ```
-cd backend  && uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run pytest -q
+cd backend  && uv run ruff check . && uv run ruff format --check . && uv run mypy .
 cd frontend && pnpm lint && pnpm format:check && pnpm typecheck && pnpm test --run && pnpm build
 ```
 
-Backend tests need Postgres (`make up` starts it).
+Backend tests need Postgres, which isn't published to the host; run them with `make test-backend`.
 
 ## Pull requests
 
@@ -50,7 +50,7 @@ Backend tests need Postgres (`make up` starts it).
 2. Title: `SCRUM-<n>: <summary>`, e.g. `SCRUM-42: paddle collision`.
 3. In the description: Jira link, what and why, how you tested it, screenshots for UI.
 4. Keep PRs small: one ticket, one PR.
-5. Move the Jira ticket to review.
+5. Opening the PR moves the Jira ticket to In Review; merging moves it to Done.
 
 ## Review rules
 
