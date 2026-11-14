@@ -45,8 +45,6 @@ Open <https://localhost:8443> and click through the self-signed cert warning. Th
 
 ## Resources
 
-The team keeps design notes and ADRs locally.
-
 **AI usage:** _TODO (SCRUM-81): which AI tools were used, for which tasks and parts of the project._
 
 ## Team Information
