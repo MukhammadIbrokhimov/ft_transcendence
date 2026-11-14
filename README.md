@@ -4,22 +4,24 @@
 
 ## Description
 
-A multiplayer Pong web application: users sign up, play live Pong against each other locally and remotely, against an AI opponent, and in tournaments. Built as a React SPA in front of a Django backend with WebSockets, PostgreSQL and Redis, all behind an HTTPS nginx proxy and started with one command.
+Multiplayer Pong in the browser. Sign up, then play friends locally or online, play the AI, or join a tournament.
+
+It's a React app on top of a Django backend. WebSockets, PostgreSQL and Redis, all behind an HTTPS nginx proxy. One command starts everything.
 
 _TODO (SCRUM-n): final feature overview once S4 is feature-complete._
 
 ## Instructions
 
-### Prerequisites
+### You need
 
-- Docker 24 or newer with the Compose v2 plugin (`docker compose version`)
+- Docker 24+ with Compose v2 (`docker compose version`)
 - `make`
-- Port 8443 free on the host (or set another `HTTPS_PORT` in `.env`)
-- For `make lint` / `make test`: `uv` and `pnpm` 10 on the host
+- Port 8443 free (or pick another `HTTPS_PORT` in `.env`)
+- For `make lint` / `make test`: `uv` and `pnpm` 10
 
-### Configuration
+### Config
 
-Optional: `cp .env.example .env` and edit it. `make up` creates `.env` from `.env.example` if it is missing. The example values are for local development only; never commit `.env`. If you change `HTTPS_PORT`, update `CSRF_TRUSTED_ORIGINS` to match.
+`make up` creates `.env` from `.env.example` if it's missing. Want to tweak it? `cp .env.example .env` and edit. The values are for local dev only. Never commit `.env`. If you change `HTTPS_PORT`, change `CSRF_TRUSTED_ORIGINS` too.
 
 ### Run
 
@@ -27,7 +29,7 @@ Optional: `cp .env.example .env` and edit it. `make up` creates `.env` from `.en
 make up
 ```
 
-Open <https://localhost:8443> and accept the self-signed certificate warning (the certificate is generated on first start). The page shows the backend health, and `https://localhost:8443/api/health` returns `{"status":"ok","db":"ok"}`.
+Open <https://localhost:8443> and click through the self-signed cert warning. The page shows backend health. `https://localhost:8443/api/health` should return `{"status":"ok","db":"ok"}`.
 
 ### Other commands
 
@@ -35,15 +37,15 @@ Open <https://localhost:8443> and accept the self-signed certificate warning (th
 |---|---|
 | `make smoke` | checks `/api/health` and `/` through the proxy (waits up to 90 s) |
 | `make logs` / `make ps` | follow logs / list containers |
-| `make test` | backend pytest (in a container on the compose network) and frontend vitest |
-| `make lint` | ruff + mypy and eslint + prettier + tsc |
-| `make down` | stop the stack, keep the database |
-| `make clean` | stop the stack and delete volumes (database, certificate) |
+| `make test` | backend pytest and frontend vitest |
+| `make lint` | ruff, mypy, eslint, prettier, tsc |
+| `make down` | stop everything, keep the database |
+| `make clean` | stop everything and delete volumes (database, cert) |
 | `make re` | `make clean` then `make up` |
 
 ## Resources
 
-Design notes and ADRs are kept locally by the team.
+The team keeps design notes and ADRs locally.
 
 **AI usage:** _TODO (SCRUM-n): which AI tools were used, for which tasks and parts of the project._
 
@@ -61,7 +63,9 @@ _TODO (SCRUM-n): responsibilities in detail._
 
 ## Project Management
 
-Planning lives in Jira (project `SCRUM`, one-week sprints S0 to Freeze, 2026-11-16 to 2026-12-31); pull requests and review in GitHub. Branches `feat/SCRUM-12-short-desc`, PR titles `SCRUM-12: ...`, Conventional Commits.
+We plan in Jira (project `SCRUM`). One-week sprints, S0 to Freeze, 2026-11-16 to 2026-12-31. PRs and reviews happen on GitHub.
+
+Branches look like `feat/SCRUM-12-short-desc`, PR titles like `SCRUM-12: ...`. We use Conventional Commits.
 
 _TODO (SCRUM-n): meeting cadence, tools and how work was split._
 
@@ -69,7 +73,7 @@ _TODO (SCRUM-n): meeting cadence, tools and how work was split._
 
 - Frontend: React 19, TypeScript, Vite, Tailwind CSS 4, React Router
 - Backend: Python 3.13, Django 5.2 LTS, Django REST Framework, Channels on uvicorn
-- Database: PostgreSQL 17 via the Django ORM; Redis 7 as the Channels layer
+- Database: PostgreSQL 17 via the Django ORM, Redis 7 for Channels
 - Infra: Docker Compose, nginx TLS proxy on `https://localhost:8443`
 
 _TODO (SCRUM-n): justification of each major choice._
