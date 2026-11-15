@@ -1,1 +1,25 @@
 @import "tailwindcss";
+
+@theme {
+  --color-background: #101522;
+  --color-surface: #171f30;
+  --color-surface-elevated: #202b40;
+
+  --color-primary: #48e5d5;
+  --color-secondary: #a78bfa;
+
+  --color-text: #f1f5f9;
+  --color-text-muted: #94a3b8;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background-color: var(--color-background);
+  color: var(--color-text);
+}
