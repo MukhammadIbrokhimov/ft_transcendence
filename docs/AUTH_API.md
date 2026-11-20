@@ -54,10 +54,23 @@ Body: `{"username": "...", "email": "...", "password": "..."}`
   ```json
   {"email": ["A user with that email already exists"]}
   {"username": ["A user with that username already exists."]}
-  {"password": ["This field is required."]}
+  {"password": ["This password is too short. It must contain at least 8 characters.",
+                "This password is entirely numeric."]}
   ```
-  Each key is a form field and each value is a list of messages to show under it.
-  The email check ignores case. Password rules come with SCRUM-32.
+  Each key is a form field and each value is a list of messages to show under it. A field
+  can have more than one message.
+
+Rules the server enforces (the frontend can check the same ones for UX, but the server always
+decides):
+
+| Field | Rules |
+|---|---|
+| `username` | required, max 150 chars, letters, digits and `@ . + - _` only, unique |
+| `email` | required, valid email format, max 254 chars, unique (ignoring case) |
+| `password` | required, 8 to 128 chars, not too similar to the username or email, not a common password, not entirely numeric. Spaces are kept as typed. |
+
+The password checks run only once username and email are valid, so a password error can
+show up on a second submit.
 
 ### `POST /api/auth/login`
 
@@ -66,7 +79,7 @@ Body: `{"username": "...", "password": "..."}`
 - 200: the user. The user is now logged in.
 - 400: `{"detail": "Invalid username or password"}`. It's the same message for an unknown
   username and a wrong password, so the API doesn't reveal which accounts exist.
-- 400 with field errors if a field is missing.
+- 400 with field errors if a field is missing or too long (username max 150, password max 128).
 
 ### `POST /api/auth/logout`
 
