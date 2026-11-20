@@ -1,4 +1,4 @@
-from django.contrib.auth import login
+from django.contrib.auth import authenticate, login
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
@@ -6,7 +6,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from users.models import User
-from users.serializers import SignupSerializer, UserSerializer
+from users.serializers import LoginSerializer, SignupSerializer, UserSerializer
 
 
 @api_view(["GET"])
@@ -23,3 +23,22 @@ def signup(request: Request) -> Response:
     user = serializer.save()
     login(request, user)
     return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def login_view(request: Request) -> Response:
+    serializer = LoginSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    user = authenticate(
+        request,
+        username=serializer.validated_data["username"],
+        password=serializer.validated_data["password"],
+    )
+    if user is None:
+        return Response(
+            {"detail": "Invalid username or password"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    login(request, user)
+    return Response(UserSerializer(user).data)

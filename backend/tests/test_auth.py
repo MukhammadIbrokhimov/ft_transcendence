@@ -45,3 +45,37 @@ def test_signup_rejects_duplicate_email(client: Client, db: None) -> None:
     assert r.status_code == 400
     assert "email" in r.json()
     assert User.objects.count() == 1
+
+
+def test_login_valid_credentials(client: Client, db: None) -> None:
+    make_user()
+    r = client.post(
+        "/api/auth/login",
+        {"username": "ana", "password": "secret123"},
+        content_type="application/json",
+    )
+    assert r.status_code == 200
+    assert r.json()["username"] == "ana"
+    assert client.get("/api/auth/me").status_code == 200
+
+
+def test_login_wrong_password(client: Client, db: None) -> None:
+    make_user()
+    r = client.post(
+        "/api/auth/login",
+        {"username": "ana", "password": "wrongpsw123"},
+        content_type="application/json",
+    )
+    assert r.status_code == 400
+    assert client.get("/api/auth/me").status_code == 403
+
+
+def test_login_unknown_username(client: Client, db: None) -> None:
+    make_user()
+    r = client.post(
+        "/api/auth/login",
+        {"username": "nobody", "password": "secret123"},
+        content_type="application/json",
+    )
+    assert r.status_code == 400
+    assert r.json() == {"detail": "Invalid username or password"}
