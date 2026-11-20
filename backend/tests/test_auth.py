@@ -90,3 +90,9 @@ def test_logout_ends_session(client: Client, db: None) -> None:
 
 def test_logout_requires_login(client: Client, db: None) -> None:
     assert client.post("/api/auth/logout").status_code == 403
+
+
+def test_csrf_sets_cookie(client: Client, db: None) -> None:
+    r = client.get("/api/auth/csrf")
+    assert r.status_code == 204
+    assert "csrftoken" in r.cookies

@@ -1,4 +1,5 @@
 from django.contrib.auth import authenticate, login, logout
+from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
@@ -13,6 +14,13 @@ from users.serializers import LoginSerializer, SignupSerializer, UserSerializer
 def me(request: Request) -> Response:
     assert isinstance(request.user, User)
     return Response(UserSerializer(request.user).data)
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+@ensure_csrf_cookie
+def csrf(request: Request) -> Response:
+    return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 @api_view(["POST"])

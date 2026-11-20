@@ -7,4 +7,5 @@ urlpatterns = [
     path("signup", views.signup, name="auth-signup"),
     path("login", views.login_view, name="auth-login"),
     path("logout", views.logout_view, name="auth-logout"),
+    path("csrf", views.csrf, name="auth-csrf"),
 ]
