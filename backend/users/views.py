@@ -1,4 +1,4 @@
-from django.contrib.auth import authenticate, login
+from django.contrib.auth import authenticate, login, logout
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
@@ -42,3 +42,9 @@ def login_view(request: Request) -> Response:
         )
     login(request, user)
     return Response(UserSerializer(user).data)
+
+
+@api_view(["POST"])
+def logout_view(request: Request) -> Response:
+    logout(request)
+    return Response(status=status.HTTP_204_NO_CONTENT)

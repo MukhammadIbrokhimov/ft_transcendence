@@ -79,3 +79,14 @@ def test_login_unknown_username(client: Client, db: None) -> None:
     )
     assert r.status_code == 400
     assert r.json() == {"detail": "Invalid username or password"}
+
+
+def test_logout_ends_session(client: Client, db: None) -> None:
+    client.force_login(make_user())
+    r = client.post("/api/auth/logout")
+    assert r.status_code == 204
+    assert client.get("/api/auth/me").status_code == 403
+
+
+def test_logout_requires_login(client: Client, db: None) -> None:
+    assert client.post("/api/auth/logout").status_code == 403
