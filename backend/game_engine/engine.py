@@ -9,7 +9,6 @@ class GameEngine:
         self.width = 800
         self.height = 600
 
-        # Andere Klassen erstellen
         self.ball = Ball()
         self.left_paddle = Paddle(x=30)
         self.right_paddle = Paddle(x=755)
@@ -21,27 +20,27 @@ class GameEngine:
         if self.game_over:
             return
 
-        # 1. Schläger bewegen
+        # 1. paddle move
         self.left_paddle.move(left_input)
         self.right_paddle.move(right_input)
 
-        # 2. Ball bewegen
+        # 2. ball move
         self.ball.move()
 
-        # 3. Wandkollision
+        # 3. check wall collision
         check_wall_collision(self.ball, self.height)
 
-        # 4. Linke Schlägerkollision
+        # 4. check left paddle collision
         if self.ball.vx < 0 and ball_hits_paddle(self.ball, self.left_paddle):
             self.ball.x = self.left_paddle.x + self.left_paddle.width + self.ball.radius
             self.ball.bounce_x()
 
-        # 5. Rechte Schlägerkollision
+        # 5. check right paddle collision
         if self.ball.vx > 0 and ball_hits_paddle(self.ball, self.right_paddle):
             self.ball.x = self.right_paddle.x - self.ball.radius
             self.ball.bounce_x()
 
-        # 6. Punkte überprüfen
+        # 6. check point scoring
         if self.ball.x + self.ball.radius < 0:
             self.score.add_point("right")
             self.ball.reset()
@@ -52,7 +51,7 @@ class GameEngine:
             self.ball.reset()
             self.right_paddle.reset(x=755)
 
-        # 7. Gewinner überprüfen
+        # 7.check for winner
         if self.score.get_winner() is not None:
             self.game_over = True
 
