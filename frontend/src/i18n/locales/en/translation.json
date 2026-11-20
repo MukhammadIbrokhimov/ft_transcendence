@@ -1,0 +1,10 @@
+{
+  "header": {
+    "login": "Login",
+    "language": "Language"
+  },
+  "footer": {
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Service"
+  }
+}

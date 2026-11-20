@@ -1,0 +1,10 @@
+{
+  "header": {
+    "login": "Einloggen",
+    "language": "Sprache"
+  },
+  "footer": {
+    "privacy": "Datenschutzrichtlinie",
+    "terms": "Nutzungsbedingungen"
+  }
+}

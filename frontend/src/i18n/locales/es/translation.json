@@ -1,0 +1,10 @@
+{
+  "header": {
+    "login": "Iniciar sesión",
+    "language": "Idioma"
+  },
+  "footer": {
+    "privacy": "Política de Privacidad",
+    "terms": "Términos de Servicio"
+  }
+}
