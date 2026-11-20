@@ -17,3 +17,31 @@ def test_me_returns_user(client: Client, db: None) -> None:
     assert r.status_code == 200
     assert r.json()["username"] == "ana"
     assert "password" not in r.json()
+
+
+def test_signup_creates_user_and_logs_in(client: Client, db: None) -> None:
+    r = client.post(
+        "/api/auth/signup",
+        {"username": "ana", "email": "ana@db.com", "password": "Str0ng-pass!"},
+        content_type="application/json",
+    )
+    assert r.status_code == 201
+    assert r.json()["username"] == "ana"
+    assert "password" not in r.json()
+
+    user = User.objects.get(username="ana")
+    assert user.check_password("Str0ng-pass!")
+
+    assert client.get("/api/auth/me").status_code == 200
+
+
+def test_signup_rejects_duplicate_email(client: Client, db: None) -> None:
+    make_user()
+    r = client.post(
+        "/api/auth/signup",
+        {"username": "bob", "email": "ANA@b.com", "password": "Str0ng-pass"},
+        content_type="application/json",
+    )
+    assert r.status_code == 400
+    assert "email" in r.json()
+    assert User.objects.count() == 1

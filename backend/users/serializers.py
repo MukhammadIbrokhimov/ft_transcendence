@@ -1,3 +1,5 @@
+from typing import Any
+
 from rest_framework import serializers
 
 from users.models import User
@@ -21,5 +23,5 @@ class SignupSerializer(serializers.ModelSerializer[User]):
             raise serializers.ValidationError("A user with that email already exists")
         return value
 
-    def create(self, validate_data: dict[str, Any]) -> User:
-        return User.objects.create_user(**validate_data)
+    def create(self, validated_data: dict[str, Any]) -> User:
+        return User.objects.create_user(**validated_data)
