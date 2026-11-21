@@ -1,0 +1,135 @@
+from django.test import Client
+
+from users.models import User
+
+
+def make_user() -> User:
+    return User.objects.create_user(username="ana", email="ana@b.com", password="secret123")
+
+
+def test_me_requires_login(client: Client, db: None) -> None:
+    assert client.get("/api/auth/me").status_code == 403
+
+
+def test_me_returns_user(client: Client, db: None) -> None:
+    client.force_login(make_user())
+    r = client.get("/api/auth/me")
+    assert r.status_code == 200
+    assert r.json()["username"] == "ana"
+    assert "password" not in r.json()
+
+
+def test_signup_creates_user_and_logs_in(client: Client, db: None) -> None:
+    r = client.post(
+        "/api/auth/signup",
+        {"username": "ana", "email": "ana@db.com", "password": "Str0ng-pass!"},
+        content_type="application/json",
+    )
+    assert r.status_code == 201
+    assert r.json()["username"] == "ana"
+    assert "password" not in r.json()
+
+    user = User.objects.get(username="ana")
+    assert user.check_password("Str0ng-pass!")
+
+    assert client.get("/api/auth/me").status_code == 200
+
+
+def test_signup_rejects_duplicate_email(client: Client, db: None) -> None:
+    make_user()
+    r = client.post(
+        "/api/auth/signup",
+        {"username": "bob", "email": "ANA@b.com", "password": "Str0ng-pass"},
+        content_type="application/json",
+    )
+    assert r.status_code == 400
+    assert "email" in r.json()
+    assert User.objects.count() == 1
+
+
+def test_login_valid_credentials(client: Client, db: None) -> None:
+    make_user()
+    r = client.post(
+        "/api/auth/login",
+        {"username": "ana", "password": "secret123"},
+        content_type="application/json",
+    )
+    assert r.status_code == 200
+    assert r.json()["username"] == "ana"
+    assert client.get("/api/auth/me").status_code == 200
+
+
+def test_login_wrong_password(client: Client, db: None) -> None:
+    make_user()
+    r = client.post(
+        "/api/auth/login",
+        {"username": "ana", "password": "wrongpsw123"},
+        content_type="application/json",
+    )
+    assert r.status_code == 400
+    assert client.get("/api/auth/me").status_code == 403
+
+
+def test_login_unknown_username(client: Client, db: None) -> None:
+    make_user()
+    r = client.post(
+        "/api/auth/login",
+        {"username": "nobody", "password": "secret123"},
+        content_type="application/json",
+    )
+    assert r.status_code == 400
+    assert r.json() == {"detail": "Invalid username or password"}
+
+
+def test_logout_ends_session(client: Client, db: None) -> None:
+    client.force_login(make_user())
+    r = client.post("/api/auth/logout")
+    assert r.status_code == 204
+    assert client.get("/api/auth/me").status_code == 403
+
+
+def test_logout_requires_login(client: Client, db: None) -> None:
+    assert client.post("/api/auth/logout").status_code == 403
+
+
+def test_csrf_sets_cookie(client: Client, db: None) -> None:
+    r = client.get("/api/auth/csrf")
+    assert r.status_code == 204
+    assert "csrftoken" in r.cookies
+
+
+def test_signup_rejects_username_in_other_case(client: Client, db: None) -> None:
+    make_user()
+    r = client.post(
+        "/api/auth/signup",
+        {"username": "Ana", "email": "other@b.com", "password": "Str0ng-pass!"},
+        content_type="application/json",
+    )
+    assert r.status_code == 400
+    assert "username" in r.json()
+
+
+def test_login_needs_csrf_token(db: None) -> None:
+    make_user()
+    browser = Client(enforce_csrf_checks=True)
+    data = {"username": "ana", "password": "secret123"}
+    r = browser.post("/api/auth/login", data, content_type="application/json")
+    assert r.status_code == 403
+
+    browser.get("/api/auth/csrf")
+    token = browser.cookies["csrftoken"].value
+    r = browser.post(
+        "/api/auth/login", data, content_type="application/json", headers={"X-CSRFToken": token}
+    )
+    assert r.status_code == 200
+
+
+def test_signup_needs_csrf_token(db: None) -> None:
+    browser = Client(enforce_csrf_checks=True)
+    r = browser.post(
+        "/api/auth/signup",
+        {"username": "bob", "email": "bob@b.com", "password": "Str0ng-pass!"},
+        content_type="application/json",
+    )
+    assert r.status_code == 403
+    assert User.objects.count() == 0
