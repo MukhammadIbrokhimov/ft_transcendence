@@ -1,17 +1,26 @@
-class Paddle:
-    def __init__(self, x: int) -> None:
-        self.x = x
-        self.y = 250
-        self.width = 15
-        self.height = 100
-        self.speed = 7
+from .settings import DEFAULT_SETTINGS, GameSettings
 
-    def move(self, direction: int) -> None:
+
+class Paddle:
+    def __init__(self, x: int, settings: GameSettings = DEFAULT_SETTINGS) -> None:
+        self._start_x = x
+        self._start_y = (settings.height - settings.paddle_height) // 2
+        self._court_height = settings.height
+        self.x = x
+        self.y = self._start_y
+        self.width = settings.paddle_width
+        self.height = settings.paddle_height
+        self.speed = settings.paddle_speed
+
+    def move(self, direction: object) -> None:
+        if type(direction) is not int or direction not in (-1, 0, 1):
+            return
+
         self.y += direction * self.speed
 
-        # Schläger bleibt im Spielfeld
-        self.y = max(0, min(self.y, 600 - self.height))
+        # Keep the paddle inside the court.
+        self.y = max(0, min(self.y, self._court_height - self.height))
 
-    def reset(self, x: int) -> None:
-        self.x = x
-        self.y = 250
+    def reset(self) -> None:
+        self.x = self._start_x
+        self.y = self._start_y

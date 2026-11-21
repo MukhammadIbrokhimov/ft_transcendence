@@ -1,14 +1,19 @@
 from math import cos, radians, sin
 from random import choice, uniform
 
+from .settings import DEFAULT_SETTINGS, GameSettings
+
 
 class Ball:
-    def __init__(self) -> None:
-        self.x = 100.0
-        self.y = 100.0
-        self.vx = 5.0
-        self.vy = 5.0
-        self.radius = 10
+    x: float
+    y: float
+    vx: float
+    vy: float
+
+    def __init__(self, settings: GameSettings = DEFAULT_SETTINGS) -> None:
+        self.radius = settings.ball_radius
+        self._serve_speed = settings.ball_speed
+        self.reset(settings.width / 2, settings.height / 2, direction=choice((-1, 1)))
 
     def move(self) -> None:
         self.x += self.vx
@@ -19,8 +24,7 @@ class Ball:
 
     def reset(self, x: float, y: float, direction: int) -> None:
         angle = radians(uniform(12, 30)) * choice((-1, 1))
-        speed = 5
         self.x = x
         self.y = y
-        self.vx = direction * speed * cos(angle)
-        self.vy = speed * sin(angle)
+        self.vx = direction * self._serve_speed * cos(angle)
+        self.vy = self._serve_speed * sin(angle)

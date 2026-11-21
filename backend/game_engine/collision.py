@@ -23,6 +23,36 @@ def bounce_off_paddle(ball: Ball, paddle: Paddle) -> None:
     ball.vy = speed * sin(angle)
 
 
+def check_paddle_collision(
+    ball: Ball,
+    paddle: Paddle,
+    previous_x: float,
+    previous_y: float,
+    previous_paddle_y: int,
+    *,
+    front_direction: int,
+) -> None:
+    if not ball_hits_paddle(ball, paddle):
+        return
+
+    right = paddle.x + paddle.width
+    bottom = paddle.y + paddle.height
+    if paddle.x <= ball.x <= right:
+        if ball.vy > 0 and previous_y + ball.radius <= previous_paddle_y:
+            ball.y = paddle.y - ball.radius
+            ball.bounce_y()
+            return
+        if ball.vy < 0 and previous_y - ball.radius >= previous_paddle_y + paddle.height:
+            ball.y = bottom + ball.radius
+            ball.bounce_y()
+            return
+
+    front_x = right if front_direction > 0 else paddle.x
+    if ball.vx * front_direction < 0 and (previous_x - front_x) * front_direction >= 0:
+        ball.x = front_x + front_direction * ball.radius
+        bounce_off_paddle(ball, paddle)
+
+
 def check_wall_collision(ball: Ball, height: int) -> None:
     if ball.y - ball.radius <= 0 and ball.vy < 0:
         ball.y = ball.radius
