@@ -1,9 +1,12 @@
 {
   "header": {
+    "home": "Inicio",
+    "title": "Aplicación Transcendence",
     "login": "Iniciar sesión",
     "language": "Idioma"
   },
   "footer": {
+    "copyright": "© 2026 Pong. Todos los derechos reservados.",
     "privacy": "Política de Privacidad",
     "terms": "Términos de Servicio"
   }

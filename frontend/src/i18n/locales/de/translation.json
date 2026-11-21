@@ -1,9 +1,12 @@
 {
   "header": {
+    "home": "Startseite",
+    "title": "Transcendence App",
     "login": "Einloggen",
     "language": "Sprache"
   },
   "footer": {
+    "copyright": "© 2026 Pong. Alle Rechte vorbehalten.",
     "privacy": "Datenschutzrichtlinie",
     "terms": "Nutzungsbedingungen"
   }
