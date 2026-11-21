@@ -1,5 +1,5 @@
 from .ball import Ball
-from .collision import ball_hits_paddle, check_wall_collision
+from .collision import ball_hits_paddle, bounce_off_paddle, check_wall_collision
 from .paddle import Paddle
 from .score import Score
 
@@ -30,28 +30,27 @@ class GameEngine:
         # 3. check wall collision
         check_wall_collision(self.ball, self.height)
 
-        # 4. check left paddle collision
+        # 4. check paddle collisions
         if self.ball.vx < 0 and ball_hits_paddle(self.ball, self.left_paddle):
             self.ball.x = self.left_paddle.x + self.left_paddle.width + self.ball.radius
-            self.ball.bounce_x()
+            bounce_off_paddle(self.ball, self.left_paddle)
 
-        # 5. check right paddle collision
-        if self.ball.vx > 0 and ball_hits_paddle(self.ball, self.right_paddle):
+        elif self.ball.vx > 0 and ball_hits_paddle(self.ball, self.right_paddle):
             self.ball.x = self.right_paddle.x - self.ball.radius
-            self.ball.bounce_x()
+            bounce_off_paddle(self.ball, self.right_paddle)
 
-        # 6. check point scoring
+        # 5. check point scoring
         if self.ball.x + self.ball.radius < 0:
             self.score.add_point("right")
-            self.ball.reset()
+            self.ball.reset(self.width / 2, self.height / 2, direction=-1)
             self.left_paddle.reset(x=30)
 
         elif self.ball.x - self.ball.radius > self.width:
             self.score.add_point("left")
-            self.ball.reset()
+            self.ball.reset(self.width / 2, self.height / 2, direction=1)
             self.right_paddle.reset(x=755)
 
-        # 7.check for winner
+        # 6. check for winner
         if self.score.get_winner() is not None:
             self.game_over = True
 
