@@ -18,6 +18,11 @@ class SignupSerializer(serializers.ModelSerializer[User]):
         model = User
         fields = ["username", "email", "password"]
 
+    def validate_username(self, value: str) -> str:
+        if User.objects.filter(username__iexact=value).exists():
+            raise serializers.ValidationError("A user with that username already exists.")
+        return value
+
     def validate_email(self, value: str) -> str:
         if User.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError("A user with that email already exists")

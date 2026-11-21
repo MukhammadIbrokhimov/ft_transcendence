@@ -96,3 +96,40 @@ def test_csrf_sets_cookie(client: Client, db: None) -> None:
     r = client.get("/api/auth/csrf")
     assert r.status_code == 204
     assert "csrftoken" in r.cookies
+
+
+def test_signup_rejects_username_in_other_case(client: Client, db: None) -> None:
+    make_user()
+    r = client.post(
+        "/api/auth/signup",
+        {"username": "Ana", "email": "other@b.com", "password": "Str0ng-pass!"},
+        content_type="application/json",
+    )
+    assert r.status_code == 400
+    assert "username" in r.json()
+
+
+def test_login_needs_csrf_token(db: None) -> None:
+    make_user()
+    browser = Client(enforce_csrf_checks=True)
+    data = {"username": "ana", "password": "secret123"}
+    r = browser.post("/api/auth/login", data, content_type="application/json")
+    assert r.status_code == 403
+
+    browser.get("/api/auth/csrf")
+    token = browser.cookies["csrftoken"].value
+    r = browser.post(
+        "/api/auth/login", data, content_type="application/json", headers={"X-CSRFToken": token}
+    )
+    assert r.status_code == 200
+
+
+def test_signup_needs_csrf_token(db: None) -> None:
+    browser = Client(enforce_csrf_checks=True)
+    r = browser.post(
+        "/api/auth/signup",
+        {"username": "bob", "email": "bob@b.com", "password": "Str0ng-pass!"},
+        content_type="application/json",
+    )
+    assert r.status_code == 403
+    assert User.objects.count() == 0

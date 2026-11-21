@@ -27,9 +27,9 @@ The password is never returned.
   403 means nobody is.
 - `fetch` must send cookies: use `credentials: "include"` (or `"same-origin"` behind the proxy).
 
-## CSRF (needed for POSTs while logged in)
+## CSRF (needed for every POST)
 
-Any POST made while logged in (for example logout) must send the CSRF token, or it gets a 403.
+Every POST (signup, login, logout) must send the CSRF token, or it gets a 403.
 
 1. Call `GET /api/auth/csrf` once (for example on app start). It sets the `csrftoken` cookie.
 2. Read that cookie in JS and send it in the `X-CSRFToken` header on every POST.
