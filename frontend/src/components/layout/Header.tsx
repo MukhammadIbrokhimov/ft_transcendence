@@ -3,11 +3,11 @@ import type { ChangeEvent } from "react";
 import { Link } from "react-router";
 
 const Header = () => {
-  const { t, i18n } = useTranslation();
+	const { t, i18n } = useTranslation();
 
-  const handleLanguageChange = (event: ChangeEvent<HTMLSelectElement>) => {
-    i18n.changeLanguage(event.target.value);
-  };
+	const handleLanguageChange = (event: ChangeEvent<HTMLSelectElement>) => {
+		i18n.changeLanguage(event.target.value);
+	};
 
 	return (
 		<header className="flex justify-between items-center p-4 bg-surface border-b border-border">
@@ -17,7 +17,7 @@ const Header = () => {
 			<div className="flex items-center gap-4 text-text">
 				<select
 					className="bg-surface text-text border border-border rounded px-2 py-1"
-					aria-label={t("header.language")}value={i18n.resolvedLanguage}
+					aria-label={t("header.language")} value={i18n.resolvedLanguage}
 					onChange={handleLanguageChange}
 				>
 					<option value="en">English</option>
