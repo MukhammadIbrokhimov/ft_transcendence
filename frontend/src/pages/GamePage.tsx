@@ -4,6 +4,6 @@ const GamePage = () => {
       <h1>Pong</h1>
     </div>
   );
-}
+};
 
 export default GamePage;

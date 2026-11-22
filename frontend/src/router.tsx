@@ -1,4 +1,3 @@
-
 import { createBrowserRouter } from "react-router";
 import MainLayout from "./components/layout/MainLayout";
 import Homepage from "./pages/HomePage";
@@ -16,34 +15,34 @@ const router = createBrowserRouter([
     children: [
       {
         index: true,
-        element: <Homepage />
+        element: <Homepage />,
       },
       {
         path: "login",
-        element: <LoginPage />
+        element: <LoginPage />,
       },
       {
         path: "signup",
-        element: <SignupPage />
+        element: <SignupPage />,
       },
       {
         path: "profile",
-        element: <ProfilePage />
+        element: <ProfilePage />,
       },
       {
         path: "game",
-        element: <GamePage />
+        element: <GamePage />,
       },
       {
         path: "privacy",
-        element: <PrivacyPage />
+        element: <PrivacyPage />,
       },
       {
         path: "terms",
-        element: <TermsPage />
-      }
-    ]
-  }
+        element: <TermsPage />,
+      },
+    ],
+  },
 ]);
 
 export default router;
