@@ -7,6 +7,7 @@ from django.db.models.lookups import Exact
 
 # ==================== User Model ====================
 
+
 class User(AbstractUser):
     """Custom user model for the Pong application."""
 
@@ -40,6 +41,7 @@ class User(AbstractUser):
 
 # ==================== Friendship Model ====================
 
+
 class Friendship(models.Model):
     """Represents an accepted friendship between two users."""
 
@@ -66,7 +68,6 @@ class Friendship(models.Model):
                 fields=["user_1", "user_2"],
                 name="unique_friendship_pair",
             ),
-
             # Enforce ordering and prevent self-friendships.
             models.CheckConstraint(
                 condition=Q(user_1_id__lt=F("user_2_id")),
@@ -77,7 +78,9 @@ class Friendship(models.Model):
     def __str__(self):
         return f"{self.user_1_id} ↔ {self.user_2_id}"
 
+
 # ==================== FriendRequest Model ====================
+
 
 class FriendRequest(models.Model):
     """Represents a pending friendship request between two users."""
@@ -106,7 +109,6 @@ class FriendRequest(models.Model):
                 condition=~models.Q(sender=models.F("receiver")),
                 name="friend_request_no_self",
             ),
-
             # Prevent duplicate requests in either direction.
             models.UniqueConstraint(
                 models.functions.Least("sender_id", "receiver_id"),
@@ -118,7 +120,9 @@ class FriendRequest(models.Model):
     def __str__(self):
         return f"{self.sender_id} → {self.receiver_id}"
 
+
 # ==================== Match Model ====================
+
 
 class Match(models.Model):
     """Represents a local or online Pong match."""
@@ -198,19 +202,22 @@ class Match(models.Model):
                 name="match_valid_game_mode",
             ),
             models.CheckConstraint(
-                condition=Q(status__in=[
-                    "pending", "in_progress", "finished", "cancelled",
-                ]),
+                condition=Q(
+                    status__in=[
+                        "pending",
+                        "in_progress",
+                        "finished",
+                        "cancelled",
+                    ]
+                ),
                 name="match_valid_status",
             ),
             models.CheckConstraint(
-                condition=Q(end_reason__isnull=True)
-                | Q(end_reason__in=["score", "forfeit"]),
+                condition=Q(end_reason__isnull=True) | Q(end_reason__in=["score", "forfeit"]),
                 name="match_valid_end_reason",
             ),
             models.CheckConstraint(
-                condition=Q(play_mode="local")
-                | Q(game_mode="multiplayer"),
+                condition=Q(play_mode="local") | Q(game_mode="multiplayer"),
                 name="match_online_multiplayer_only",
             ),
             models.CheckConstraint(
@@ -221,30 +228,29 @@ class Match(models.Model):
                 name="match_finished_requires_reason",
             ),
             models.CheckConstraint(
-                condition=Q(next_match__isnull=True)
-                | ~Q(next_match_id=F("id")),
+                condition=Q(next_match__isnull=True) | ~Q(next_match_id=F("id")),
                 name="match_no_self_progression",
             ),
             models.CheckConstraint(
-                condition=Q(round_number__isnull=True)
-                | Q(round_number__gt=0),
+                condition=Q(round_number__isnull=True) | Q(round_number__gt=0),
                 name="match_positive_round",
             ),
             models.CheckConstraint(
-                condition=Q(finished_at__isnull=True)
-                | Q(started_at__isnull=False),
+                condition=Q(finished_at__isnull=True) | Q(started_at__isnull=False),
                 name="match_start_before_finish",
             ),
             models.CheckConstraint(
-                condition=Q(finished_at__isnull=True)
-                | Q(finished_at__gte=F("started_at")),
+                condition=Q(finished_at__isnull=True) | Q(finished_at__gte=F("started_at")),
                 name="match_valid_time_range",
             ),
         ]
+
     def __str__(self):
         return f"Match {self.pk} ({self.status})"
 
+
 # ==================== MatchPlayer Model ====================
+
 
 class MatchPlayer(models.Model):
     """Represents a participant in a Pong match."""
@@ -292,13 +298,11 @@ class MatchPlayer(models.Model):
                 fields=["match", "user"],
                 name="unique_match_user",
             ),
-
             # Restrict participant types.
             models.CheckConstraint(
                 condition=Q(player_type__in=["user", "guest", "ai"]),
                 name="match_player_valid_type",
             ),
-
             # Ensure identity fields match the participant type.
             models.CheckConstraint(
                 condition=(
@@ -320,33 +324,31 @@ class MatchPlayer(models.Model):
                 ),
                 name="match_player_valid_identity",
             ),
-
             # Only one AI opponent per match.
             models.UniqueConstraint(
                 fields=["match"],
                 condition=Q(player_type="ai"),
                 name="unique_ai_per_match",
             ),
-
             # At most one winner per match.
             models.UniqueConstraint(
                 fields=["match"],
                 condition=Q(is_winner=True),
                 name="unique_winner_per_match",
             ),
-
             # Scores cannot be negative.
             models.CheckConstraint(
                 condition=Q(score__gte=0),
                 name="match_player_nonnegative_score",
             ),
         ]
-    
+
     def __str__(self):
         return f"Match {self.match_id} - {self.player_type}"
 
 
 # ==================== Tournament Model ====================
+
 
 class Tournament(models.Model):
     """Represents a single-elimination Pong tournament."""
@@ -390,48 +392,45 @@ class Tournament(models.Model):
                 condition=Q(number_of_players__gte=4),
                 name="tournament_min_four_players",
             ),
-
             # Require a power-of-two player count.
             models.CheckConstraint(
                 condition=Exact(
-                    F("number_of_players").bitand(
-                        F("number_of_players") - 1
-                    ),
+                    F("number_of_players").bitand(F("number_of_players") - 1),
                     0,
                 ),
                 name="tournament_power_of_two",
             ),
-
             # Restrict tournament states.
             models.CheckConstraint(
-                condition=Q(state__in=[
-                    "open_registration",
-                    "closed_registration",
-                    "started",
-                    "finished",
-                    "cancelled",
-                ]),
+                condition=Q(
+                    state__in=[
+                        "open_registration",
+                        "closed_registration",
+                        "started",
+                        "finished",
+                        "cancelled",
+                    ]
+                ),
                 name="tournament_valid_state",
             ),
-
             # Finished tournaments must have a winner.
             models.CheckConstraint(
-                condition=~Q(state="finished")
-                | Q(winner_user__isnull=False),
+                condition=~Q(state="finished") | Q(winner_user__isnull=False),
                 name="tournament_finished_requires_winner",
             ),
-
             # Cancelled tournaments cannot have a winner.
             models.CheckConstraint(
-                condition=~Q(state="cancelled")
-                | Q(winner_user__isnull=True),
+                condition=~Q(state="cancelled") | Q(winner_user__isnull=True),
                 name="tournament_cancelled_no_winner",
             ),
         ]
+
     def __str__(self):
         return f"{self.name} ({self.state})"
 
+
 # ==================== TournamentParticipant Model ====================
+
 
 class TournamentParticipant(models.Model):
     """Represents a user's registration in a tournament."""
@@ -461,6 +460,6 @@ class TournamentParticipant(models.Model):
                 name="unique_tournament_participant",
             ),
         ]
+
     def __str__(self):
         return f"Tournament {self.tournament_id} - User {self.user_id}"
-

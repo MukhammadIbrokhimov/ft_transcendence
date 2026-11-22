@@ -5,9 +5,7 @@ def populate_display_names(apps, schema_editor):
     User = apps.get_model("users", "User")
     db_alias = schema_editor.connection.alias
 
-    for user in User.objects.using(db_alias).filter(
-        display_name__isnull=True
-    ).iterator():
+    for user in User.objects.using(db_alias).filter(display_name__isnull=True).iterator():
         user.display_name = f"player_{user.pk}"
         user.save(update_fields=["display_name"])
 
