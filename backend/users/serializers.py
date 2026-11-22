@@ -1,6 +1,6 @@
 from typing import Any
 
-from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
@@ -31,13 +31,16 @@ class SignupSerializer(serializers.ModelSerializer[User]):
             raise serializers.ValidationError("A user with that email already exists")
         return value
 
-    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        user = User(username=attrs["username"], email=attrs["email"])
+    def validate_password(self, value: str) -> str:
+        user = User(
+            username=self.initial_data.get("username", ""),
+            email=self.initial_data.get("email", ""),
+        )
         try:
-            validate_password(attrs["password"], user)
+            password_validation.validate_password(value, user)
         except DjangoValidationError as e:
-            raise serializers.ValidationError({"password": list(e.messages)}) from e
-        return attrs
+            raise serializers.ValidationError(list(e.messages)) from e
+        return value
 
     def create(self, validated_data: dict[str, Any]) -> User:
         return User.objects.create_user(**validated_data)

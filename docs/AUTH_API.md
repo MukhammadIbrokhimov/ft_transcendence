@@ -69,9 +69,6 @@ decides):
 | `email` | required, valid email format, max 254 chars, unique (ignoring case) |
 | `password` | required, 8 to 128 chars, not too similar to the username or email, not a common password, not entirely numeric. Spaces are kept as typed. |
 
-The password checks run only once username and email are valid, so a password error can
-show up on a second submit.
-
 ### `POST /api/auth/login`
 
 Body: `{"username": "...", "password": "..."}`

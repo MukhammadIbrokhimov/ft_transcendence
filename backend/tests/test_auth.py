@@ -176,3 +176,15 @@ def test_login_rejects_too_long(client: Client, db: None, field: str, value: str
     r = client.post("/api/auth/login", data, content_type="application/json")
     assert r.status_code == 400
     assert field in r.json()
+
+
+def test_signup_returns_all_field_errors_at_once(client: Client, db: None) -> None:
+    make_user()
+    r = client.post(
+        "/api/auth/signup",
+        {"username": "newuser", "email": "ana@b.com", "password": "123"},
+        content_type="application/json",
+    )
+    assert r.status_code == 400
+    assert "email" in r.json()
+    assert "password" in r.json()
