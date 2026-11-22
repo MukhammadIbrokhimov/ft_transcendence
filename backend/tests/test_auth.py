@@ -1,3 +1,4 @@
+import pytest
 from django.test import Client
 
 from users.models import User
@@ -133,3 +134,57 @@ def test_signup_needs_csrf_token(db: None) -> None:
     )
     assert r.status_code == 403
     assert User.objects.count() == 0
+
+
+GOOD_SIGNUP = {"username": "newuser", "email": "new@b.com", "password": "Str0ng-pass"}
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("email", "not-an-email"),
+        ("email", ""),
+        ("email", "a" * 250 + "@b.com"),
+        ("username", "a" * 151),
+        ("username", "new user"),
+        ("password", "Sh0rt!"),
+        ("password", "password123"),
+        ("password", "48291736"),
+        ("password", "newuser123"),
+        ("password", "x" * 129),
+    ],
+)
+def test_signup_rejects_bad_input(client: Client, db: None, field: str, value: str) -> None:
+    data = {**GOOD_SIGNUP, field: value}
+    r = client.post("/api/auth/signup", data, content_type="application/json")
+    assert r.status_code == 400
+    assert field in r.json()
+    assert User.objects.count() == 0
+
+
+@pytest.mark.parametrize("field", ["username", "email", "password"])
+def test_signup_rejects_missing_field(client: Client, db: None, field: str) -> None:
+    data = {key: value for key, value in GOOD_SIGNUP.items() if key != field}
+    r = client.post("/api/auth/signup", data, content_type="application/json")
+    assert r.status_code == 400
+    assert field in r.json()
+
+
+@pytest.mark.parametrize(("field", "value"), [("username", "a" * 151), ("password", "x" * 129)])
+def test_login_rejects_too_long(client: Client, db: None, field: str, value: str) -> None:
+    data = {"username": "ana", "password": "secret123", field: value}
+    r = client.post("/api/auth/login", data, content_type="application/json")
+    assert r.status_code == 400
+    assert field in r.json()
+
+
+def test_signup_returns_all_field_errors_at_once(client: Client, db: None) -> None:
+    make_user()
+    r = client.post(
+        "/api/auth/signup",
+        {"username": "newuser", "email": "ana@b.com", "password": "123"},
+        content_type="application/json",
+    )
+    assert r.status_code == 400
+    assert "email" in r.json()
+    assert "password" in r.json()
