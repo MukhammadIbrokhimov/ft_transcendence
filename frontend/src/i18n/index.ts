@@ -12,7 +12,8 @@ const supportedLanguages = ["en", "de", "es", "ar", "fa"];
 
 const storedLanguage = localStorage.getItem("language");
 
-const savedLanguage = storedLanguage && supportedLanguages.includes(storedLanguage) ? storedLanguage : "en";
+const savedLanguage =
+  storedLanguage && supportedLanguages.includes(storedLanguage) ? storedLanguage : "en";
 
 i18n.use(initReactI18next).init({
   resources: {
