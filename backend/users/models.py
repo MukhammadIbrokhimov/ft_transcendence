@@ -74,6 +74,9 @@ class Friendship(models.Model):
             ),
         ]
 
+    def __str__(self):
+        return f"{self.user_1_id} ↔ {self.user_2_id}"
+
 # ==================== FriendRequest Model ====================
 
 class FriendRequest(models.Model):
@@ -112,6 +115,8 @@ class FriendRequest(models.Model):
             ),
         ]
 
+    def __str__(self):
+        return f"{self.sender_id} → {self.receiver_id}"
 
 # ==================== Match Model ====================
 
@@ -150,7 +155,7 @@ class Match(models.Model):
         choices=Status.choices,
         default=Status.PENDING,
     )
-    end_reason = models.CharField(
+    end_reason = models.CharField(  # noqa: DJ001
         max_length=10,
         choices=EndReason.choices,
         null=True,
@@ -236,7 +241,8 @@ class Match(models.Model):
                 name="match_valid_time_range",
             ),
         ]
-
+    def __str__(self):
+        return f"Match {self.pk} ({self.status})"
 
 # ==================== MatchPlayer Model ====================
 
@@ -269,7 +275,7 @@ class MatchPlayer(models.Model):
         max_length=10,
         choices=PlayerType.choices,
     )
-    guest_name = models.CharField(
+    guest_name = models.CharField(  # noqa: DJ001
         max_length=150,
         null=True,
         blank=True,
@@ -335,6 +341,9 @@ class MatchPlayer(models.Model):
                 name="match_player_nonnegative_score",
             ),
         ]
+    
+    def __str__(self):
+        return f"Match {self.match_id} - {self.player_type}"
 
 
 # ==================== Tournament Model ====================
@@ -419,7 +428,8 @@ class Tournament(models.Model):
                 name="tournament_cancelled_no_winner",
             ),
         ]
-
+    def __str__(self):
+        return f"{self.name} ({self.state})"
 
 # ==================== TournamentParticipant Model ====================
 
@@ -451,3 +461,6 @@ class TournamentParticipant(models.Model):
                 name="unique_tournament_participant",
             ),
         ]
+    def __str__(self):
+        return f"Tournament {self.tournament_id} - User {self.user_id}"
+
