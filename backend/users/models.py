@@ -3,7 +3,6 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.db.models import F, Q, UniqueConstraint
 from django.db.models.functions import Lower
-from django.db.models.lookups import Exact
 
 # ==================== User Model ====================
 
@@ -75,7 +74,7 @@ class Friendship(models.Model):
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.user_1_id} ↔ {self.user_2_id}"
 
 
@@ -117,7 +116,7 @@ class FriendRequest(models.Model):
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.sender_id} → {self.receiver_id}"
 
 
@@ -245,7 +244,7 @@ class Match(models.Model):
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Match {self.pk} ({self.status})"
 
 
@@ -343,7 +342,7 @@ class MatchPlayer(models.Model):
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Match {self.match_id} - {self.player_type}"
 
 
@@ -394,10 +393,7 @@ class Tournament(models.Model):
             ),
             # Require a power-of-two player count.
             models.CheckConstraint(
-                condition=Exact(
-                    F("number_of_players").bitand(F("number_of_players") - 1),
-                    0,
-                ),
+                condition=Q(number_of_players__in=[4, 8, 16, 32, 64, 128]),
                 name="tournament_power_of_two",
             ),
             # Restrict tournament states.
@@ -425,7 +421,7 @@ class Tournament(models.Model):
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.name} ({self.state})"
 
 
@@ -461,5 +457,5 @@ class TournamentParticipant(models.Model):
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Tournament {self.tournament_id} - User {self.user_id}"
