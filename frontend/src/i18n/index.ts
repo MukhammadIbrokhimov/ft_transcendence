@@ -8,6 +8,12 @@ import ar from "./locales/ar/translation.json";
 import fa from "./locales/fa/translation.json";
 import changeLanguageDirection from "./languageDirection";
 
+const supportedLanguages = ["en", "de", "es", "ar", "fa"];
+
+const storedLanguage = localStorage.getItem("language");
+
+const savedLanguage = storedLanguage && supportedLanguages.includes(storedLanguage) ? storedLanguage : "en";
+
 i18n.use(initReactI18next).init({
   resources: {
     en: { translation: en },
@@ -16,7 +22,7 @@ i18n.use(initReactI18next).init({
     ar: { translation: ar },
     fa: { translation: fa },
   },
-  lng: "en",
+  lng: savedLanguage,
   fallbackLng: "en",
   interpolation: {
     escapeValue: false,
@@ -24,6 +30,7 @@ i18n.use(initReactI18next).init({
 });
 
 i18n.on("languageChanged", (lng) => {
+  localStorage.setItem("language", lng);
   changeLanguageDirection(lng);
 });
 

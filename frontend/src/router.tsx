@@ -34,11 +34,11 @@ const router = createBrowserRouter([
         element: <GamePage />,
       },
       {
-        path: "privacy",
+        path: "privacy-policy",
         element: <PrivacyPage />,
       },
       {
-        path: "terms",
+        path: "terms-of-service",
         element: <TermsPage />,
       },
     ],
