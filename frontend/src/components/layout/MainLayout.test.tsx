@@ -1,26 +1,50 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, describe, expect, it } from "vitest";
 
-import MainLayout from "./MainLayout";
+import i18n from "../../i18n";
+import { routes } from "../../router";
 
-vi.mock("react-router", () => ({
-  Outlet: () => <div>Child route content</div>,
-}));
-
-vi.mock("./Header", () => ({
-  default: () => <header>Header content</header>,
-}));
-
-vi.mock("./Footer", () => ({
-  default: () => <footer>Footer content</footer>,
-}));
+const renderAt = (path: string) =>
+  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />);
 
 describe("MainLayout", () => {
-  it("renders the header, child route content, and footer", () => {
-    render(<MainLayout />);
+  afterEach(async () => {
+    await act(() => i18n.changeLanguage("en"));
+    localStorage.clear();
+  });
 
-    expect(screen.getByText("Header content")).toBeInTheDocument();
-    expect(screen.getByText("Child route content")).toBeInTheDocument();
-    expect(screen.getByText("Footer content")).toBeInTheDocument();
+  it("links the footer to the privacy policy and terms of service", () => {
+    renderAt("/");
+
+    expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute(
+      "href",
+      "/privacy-policy",
+    );
+    expect(screen.getByRole("link", { name: "Terms of Service" })).toHaveAttribute(
+      "href",
+      "/terms-of-service",
+    );
+  });
+
+  it("renders the not-found page inside the layout for unknown paths", () => {
+    renderAt("/does-not-exist");
+
+    expect(screen.getByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("contentinfo")).toBeInTheDocument();
+  });
+
+  it("switches to right-to-left and remembers the choice when Arabic is selected", async () => {
+    renderAt("/");
+
+    await act(async () => {
+      fireEvent.change(screen.getByRole("combobox", { name: "Language" }), {
+        target: { value: "ar" },
+      });
+    });
+
+    expect(document.documentElement.dir).toBe("rtl");
+    expect(localStorage.getItem("language")).toBe("ar");
   });
 });
