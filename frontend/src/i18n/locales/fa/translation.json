@@ -43,5 +43,22 @@
       "title": "مشکلی پیش آمد",
       "home": "بازگشت به خانه"
     }
+  },
+  "login": {
+    "title": "درون‌شد",
+    "username": "نام کاربری",
+    "email": "ایمیل",
+    "password": "گذرواژه",
+    "login": "درون‌شد",
+    "dontHaveAccount": "پروندهٔ کاربری ندارید؟",
+    "signup": "نام‌نویسی"
+  },
+  "signup": {
+    "title": "نام‌نویسی",
+    "username": "نام کاربری",
+    "email": "ایمیل",
+    "password": "گذرواژه",
+    "confirmPassword": "پذیرش گذرواژه",
+    "signup": "پیوستن"
   }
 }

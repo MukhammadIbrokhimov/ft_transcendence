@@ -30,7 +30,7 @@ describe("MainLayout", () => {
   it("renders the not-found page inside the layout for unknown paths", () => {
     renderAt("/does-not-exist");
 
-    expect(screen.getByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Page Not Found" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("contentinfo")).toBeInTheDocument();
   });

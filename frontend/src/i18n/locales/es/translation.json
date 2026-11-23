@@ -43,5 +43,22 @@
       "title": "Algo salió mal",
       "home": "Volver al inicio"
     }
+  },
+  "login": {
+    "title": "Iniciar sesión",
+    "username": "Nombre de usuario",
+    "email": "Correo electrónico",
+    "password": "Contraseña",
+    "login": "Iniciar sesión",
+    "dontHaveAccount": "¿No tienes una cuenta?",
+    "signup": "Registrarse"
+  },
+  "signup": {
+    "title": "Registrarse",
+    "username": "Nombre de usuario",
+    "email": "Correo electrónico",
+    "password": "Contraseña",
+    "confirmPassword": "Confirmar contraseña",
+    "signup": "Registrarse"
   }
 }

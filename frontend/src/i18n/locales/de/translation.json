@@ -43,5 +43,22 @@
       "title": "Etwas ist schiefgelaufen",
       "home": "Zur Startseite"
     }
+  },
+  "login": {
+    "title": "Einloggen",
+    "username": "Benutzername",
+    "email": "E-Mail",
+    "password": "Passwort",
+    "login": "Einloggen",
+    "dontHaveAccount": "Haben Sie keinen Account?",
+    "signup": "Registrieren"
+  },
+  "signup": {
+    "title": "Registrieren",
+    "username": "Benutzername",
+    "email": "E-Mail",
+    "password": "Passwort",
+    "confirmPassword": "Passwort bestätigen",
+    "signup": "Registrieren"
   }
 }
