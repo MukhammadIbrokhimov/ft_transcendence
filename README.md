@@ -29,7 +29,7 @@ _TODO (SCRUM-27): final feature overview once S4 is feature-complete._
 make up
 ```
 
-Open <https://localhost:8443> and click through the self-signed cert warning. The page shows backend health. `https://localhost:8443/api/health` should return `{"status":"ok","db":"ok"}`.
+Open <https://localhost:8443> and click through the self-signed cert warning. `https://localhost:8443/api/health` should return `{"status":"ok","db":"ok"}`.
 
 ### Other commands
 
