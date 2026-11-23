@@ -1,8 +1,12 @@
+import { useTranslation } from "react-i18next";
+
 const TermsPage = () => {
+  const { t } = useTranslation();
+
   return (
     <div className="p-4">
-      <h1>Terms and Conditions</h1>
-      <p>This is the terms and conditions for our application.</p>
+      <h1>{t("pages.terms.title")}</h1>
+      <p>{t("pages.terms.body")}</p>
     </div>
   );
 };

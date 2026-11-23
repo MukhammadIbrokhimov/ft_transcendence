@@ -1,8 +1,12 @@
+import { useTranslation } from "react-i18next";
+
 const PrivacyPage = () => {
+  const { t } = useTranslation();
+
   return (
     <div className="p-4">
-      <h1>Privacy Policy</h1>
-      <p>This is the privacy policy for our application.</p>
+      <h1>{t("pages.privacy.title")}</h1>
+      <p>{t("pages.privacy.body")}</p>
     </div>
   );
 };

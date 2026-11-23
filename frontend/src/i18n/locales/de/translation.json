@@ -8,6 +8,40 @@
   "footer": {
     "copyright": "© 2026 Pong. Alle Rechte vorbehalten.",
     "privacy": "Datenschutzrichtlinie",
-    "terms": "Nutzungsbedingungen"
+    "terms": "Nutzungsbedingungen",
+    "github": "GitHub"
+  },
+  "pages": {
+    "home": {
+      "title": "Willkommen beim Pong-Spiel"
+    },
+    "login": {
+      "title": "Einloggen"
+    },
+    "signup": {
+      "title": "Registrieren"
+    },
+    "profile": {
+      "title": "Profil"
+    },
+    "game": {
+      "title": "Pong"
+    },
+    "privacy": {
+      "title": "Datenschutzrichtlinie",
+      "body": "Dies ist die Datenschutzrichtlinie unserer Anwendung."
+    },
+    "terms": {
+      "title": "Nutzungsbedingungen",
+      "body": "Dies sind die Nutzungsbedingungen unserer Anwendung."
+    },
+    "notFound": {
+      "title": "Seite nicht gefunden",
+      "home": "Zur Startseite"
+    },
+    "error": {
+      "title": "Etwas ist schiefgelaufen",
+      "home": "Zur Startseite"
+    }
   }
 }

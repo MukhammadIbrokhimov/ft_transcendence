@@ -1,7 +1,11 @@
+import { useTranslation } from "react-i18next";
+
 const GamePage = () => {
+  const { t } = useTranslation();
+
   return (
     <div>
-      <h1>Pong</h1>
+      <h1>{t("pages.game.title")}</h1>
     </div>
   );
 };
