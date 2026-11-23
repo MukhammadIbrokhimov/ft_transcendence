@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router";
+import { createBrowserRouter, type RouteObject } from "react-router";
 import MainLayout from "./components/layout/MainLayout";
 import Homepage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
@@ -7,11 +7,14 @@ import ProfilePage from "./pages/ProfilePage";
 import GamePage from "./pages/GamePage";
 import PrivacyPage from "./pages/PrivacyPage";
 import TermsPage from "./pages/TermsPage";
+import NotFoundPage from "./pages/NotFoundPage";
+import ErrorPage from "./pages/ErrorPage";
 
-const router = createBrowserRouter([
+export const routes: RouteObject[] = [
   {
     path: "/",
     element: <MainLayout />,
+    errorElement: <ErrorPage />,
     children: [
       {
         index: true,
@@ -41,8 +44,14 @@ const router = createBrowserRouter([
         path: "terms-of-service",
         element: <TermsPage />,
       },
+      {
+        path: "*",
+        element: <NotFoundPage />,
+      },
     ],
   },
-]);
+];
+
+const router = createBrowserRouter(routes);
 
 export default router;
