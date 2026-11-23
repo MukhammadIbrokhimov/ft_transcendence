@@ -1,0 +1,47 @@
+{
+  "header": {
+    "home": "Home",
+    "title": "Transcendence App",
+    "login": "Login",
+    "language": "Language"
+  },
+  "footer": {
+    "copyright": "© 2026 Pong. All rights reserved.",
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Service",
+    "github": "GitHub"
+  },
+  "pages": {
+    "home": {
+      "title": "Welcome to the Pong Game"
+    },
+    "login": {
+      "title": "Login"
+    },
+    "signup": {
+      "title": "Sign up"
+    },
+    "profile": {
+      "title": "Profile"
+    },
+    "game": {
+      "title": "Pong"
+    },
+    "privacy": {
+      "title": "Privacy Policy",
+      "body": "This is the privacy policy for our application."
+    },
+    "terms": {
+      "title": "Terms of Service",
+      "body": "These are the terms of service for our application."
+    },
+    "notFound": {
+      "title": "Page not found",
+      "home": "Back to home"
+    },
+    "error": {
+      "title": "Something went wrong",
+      "home": "Back to home"
+    }
+  }
+}

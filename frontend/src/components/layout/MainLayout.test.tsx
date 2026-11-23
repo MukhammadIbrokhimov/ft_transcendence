@@ -1,0 +1,50 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, describe, expect, it } from "vitest";
+
+import i18n from "../../i18n";
+import { routes } from "../../router";
+
+const renderAt = (path: string) =>
+  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />);
+
+describe("MainLayout", () => {
+  afterEach(async () => {
+    await act(() => i18n.changeLanguage("en"));
+    localStorage.clear();
+  });
+
+  it("links the footer to the privacy policy and terms of service", () => {
+    renderAt("/");
+
+    expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute(
+      "href",
+      "/privacy-policy",
+    );
+    expect(screen.getByRole("link", { name: "Terms of Service" })).toHaveAttribute(
+      "href",
+      "/terms-of-service",
+    );
+  });
+
+  it("renders the not-found page inside the layout for unknown paths", () => {
+    renderAt("/does-not-exist");
+
+    expect(screen.getByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("contentinfo")).toBeInTheDocument();
+  });
+
+  it("switches to right-to-left and remembers the choice when Arabic is selected", async () => {
+    renderAt("/");
+
+    await act(async () => {
+      fireEvent.change(screen.getByRole("combobox", { name: "Language" }), {
+        target: { value: "ar" },
+      });
+    });
+
+    expect(document.documentElement.dir).toBe("rtl");
+    expect(localStorage.getItem("language")).toBe("ar");
+  });
+});
