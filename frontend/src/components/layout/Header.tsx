@@ -12,7 +12,7 @@ const Header = () => {
   return (
     <header className="flex flex-wrap justify-between items-center gap-3 p-4 bg-surface border-b border-border">
       <Link to="/">
-        <h1 className="text-xl font-bold text-primary break-words">{t("header.title")}</h1>
+        <span className="text-xl font-bold text-primary break-words">{t("header.title")}</span>
       </Link>
       <div className="flex shrink-0 items-center gap-2 sm:gap-4 text-text">
         <select
