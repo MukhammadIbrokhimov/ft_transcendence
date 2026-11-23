@@ -10,7 +10,24 @@ import changeLanguageDirection from "./languageDirection";
 
 const supportedLanguages = ["en", "de", "es", "ar", "fa"];
 
-const storedLanguage = localStorage.getItem("language");
+// localStorage throws when storage is blocked (e.g. disabled cookies, some private modes).
+const readStoredLanguage = (): string | null => {
+  try {
+    return localStorage.getItem("language");
+  } catch {
+    return null;
+  }
+};
+
+const storeLanguage = (language: string): void => {
+  try {
+    localStorage.setItem("language", language);
+  } catch {
+    // Persisting the choice is best-effort.
+  }
+};
+
+const storedLanguage = readStoredLanguage();
 
 const savedLanguage =
   storedLanguage && supportedLanguages.includes(storedLanguage) ? storedLanguage : "en";
@@ -31,7 +48,7 @@ i18n.use(initReactI18next).init({
 });
 
 i18n.on("languageChanged", (lng) => {
-  localStorage.setItem("language", lng);
+  storeLanguage(lng);
   changeLanguageDirection(lng);
 });
 
