@@ -29,8 +29,11 @@ class User(AbstractUser):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        # prevent impersonation through case-insensitive display names
         constraints = [
+            UniqueConstraint(
+                Lower("email"),
+                name="unique_user_email_ci",
+            ),
             UniqueConstraint(
                 Lower("display_name"),
                 name="unique_user_display_name_ci",
@@ -242,6 +245,29 @@ class Match(models.Model):
                 condition=Q(finished_at__isnull=True) | Q(finished_at__gte=F("started_at")),
                 name="match_valid_time_range",
             ),
+            # in_progress requires started_at.
+            models.CheckConstraint(
+                condition=~Q(status="in_progress") | Q(started_at__isnull=False),
+                name="match_in_progress_requires_started_at",
+            ),
+            # finished requires both started_at and finished_at.
+            models.CheckConstraint(
+                condition=~Q(status="finished") | Q(started_at__isnull=False),
+                name="match_finished_requires_started_at",
+            ),
+            models.CheckConstraint(
+                condition=~Q(status="finished") | Q(finished_at__isnull=False),
+                name="match_finished_requires_finished_at",
+            ),
+            # round_number and next_match require tournament.
+            models.CheckConstraint(
+                condition=Q(round_number__isnull=True) | Q(tournament__isnull=False),
+                name="match_round_requires_tournament",
+            ),
+            models.CheckConstraint(
+                condition=Q(next_match__isnull=True) | Q(tournament__isnull=False),
+                name="match_next_match_requires_tournament",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -286,6 +312,9 @@ class MatchPlayer(models.Model):
         blank=True,
     )
 
+    # Side in the match (1 = left, 2 = right).
+    slot = models.PositiveSmallIntegerField()
+
     # Participant result.
     score = models.PositiveIntegerField(default=0)
     is_winner = models.BooleanField(default=False)
@@ -296,6 +325,16 @@ class MatchPlayer(models.Model):
             models.UniqueConstraint(
                 fields=["match", "user"],
                 name="unique_match_user",
+            ),
+            # Each slot can only be taken once per match.
+            models.UniqueConstraint(
+                fields=["match", "slot"],
+                name="unique_match_slot",
+            ),
+            # Slot must be 1 or 2.
+            models.CheckConstraint(
+                condition=Q(slot__in=[1, 2]),
+                name="match_player_valid_slot",
             ),
             # Restrict participant types.
             models.CheckConstraint(
@@ -409,15 +448,13 @@ class Tournament(models.Model):
                 ),
                 name="tournament_valid_state",
             ),
-            # Finished tournaments must have a winner.
+            # winner is set if and only if state is finished.
             models.CheckConstraint(
-                condition=~Q(state="finished") | Q(winner_user__isnull=False),
-                name="tournament_finished_requires_winner",
-            ),
-            # Cancelled tournaments cannot have a winner.
-            models.CheckConstraint(
-                condition=~Q(state="cancelled") | Q(winner_user__isnull=True),
-                name="tournament_cancelled_no_winner",
+                condition=(
+                    Q(state="finished", winner_user__isnull=False)
+                    | (~Q(state="finished") & Q(winner_user__isnull=True))
+                ),
+                name="tournament_winner_iff_finished",
             ),
         ]
 
