@@ -4,6 +4,7 @@ import { loginSchema } from "../validation/authSchemas";
 import type { LoginFormData } from "../validation/authSchemas";
 import FormField from "../components/forms/FormField";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 
 const LoginPage = () => {
   const { t } = useTranslation();
@@ -16,9 +17,8 @@ const LoginPage = () => {
     resolver: zodResolver(loginSchema),
   });
 
-  const onSubmit = (data: LoginFormData) => {
-    console.log(data);
-  };
+  const onSubmit = () => {};
+
   return (
     <div className="flex flex-col items-center justify-center min-h-screen gap-4 bg-background">
       <h1 className="text-2xl font-bold text-text">{t("login.title")}</h1>
@@ -42,15 +42,15 @@ const LoginPage = () => {
         />
         <button
           type="submit"
-          className="w-full bg-primary text-text py-2 px-4 rounded-md hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-primary"
+          className="w-full bg-primary text-background py-2 px-4 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
         >
           {t("login.login")}
         </button>
         <p className="text-sm text-text-muted">
           {t("login.dontHaveAccount")}{" "}
-          <a href="/signup" className="text-primary hover:underline">
+          <Link to="/signup" className="text-primary hover:underline">
             {t("login.signup")}
-          </a>
+          </Link>
         </p>
       </form>
     </div>

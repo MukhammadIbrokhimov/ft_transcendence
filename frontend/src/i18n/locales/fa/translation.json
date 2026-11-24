@@ -60,5 +60,20 @@
     "password": "گذرواژه",
     "confirmPassword": "پذیرش گذرواژه",
     "signup": "پیوستن"
+  },
+  "validation": {
+    "usernameRequired": "نام کاربری نیاز است",
+    "usernameMaxLength": "نام کاربری باید دست بالا ۱۵۰ نویسه باشد",
+    "usernameInvalid": "نام کاربری تنها می‌تواند دارای واج، شماره و _@.+- باشد",
+    "invalidEmail": "آدرس ایمیل نادرست است",
+    "emailMaxLength": "ایمیل باید دست بالا ۲۵۴ نویسه باشد",
+    "emailRequired": "ایمیل نیاز است",
+    "passwordRequired": "گذرواژه نیاز است",
+    "passwordMinLength": "گذرواژه باید دست کم ۸ نویسه باشد",
+    "passwordMaxLength": "گذرواژه باید دست بالا ۱۲۸ نویسه باشد",
+    "confirmPasswordMinLength": "پذیرش گذرواژه باید دست کم ۸ نویسه باشد",
+    "confirmPasswordMaxLength": "پذیرش گذرواژه باید دست بالا ۱۲۸ نویسه باشد",
+    "passwordMismatch": "گذرواژه و پذیرش گذرواژه همخوانی ندارند",
+    "passwordNumeric": "گذرواژه نمی‌تواند تنها شماره باشد"
   }
 }

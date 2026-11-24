@@ -1,4 +1,5 @@
 import type { FieldValues, Path, UseFormRegister } from "react-hook-form";
+import { useTranslation } from "react-i18next";
 
 type FormFieldProps<T extends FieldValues> = {
   name: Path<T>;
@@ -15,6 +16,8 @@ const FormField = <T extends FieldValues>({
   register,
   error,
 }: FormFieldProps<T>) => {
+  const { t } = useTranslation();
+
   return (
     <div className="mb-4 flex flex-col gap-1">
       <label htmlFor={name} className="text-sm font-medium text-text-muted">
@@ -35,7 +38,7 @@ const FormField = <T extends FieldValues>({
       />
       {error && (
         <span id={`${name}-error`} role="alert" className="text-red-500 text-sm mt-1">
-          {error}
+          {t(error)}
         </span>
       )}
     </div>

@@ -2,8 +2,11 @@ import { z } from "zod";
 
 // loginSchema
 export const loginSchema = z.object({
-  email: z.string().email("Invalid email address"),
-  password: z.string().min(1, "Password is required").max(128),
+  email: z.string().email("validation.invalidEmail").max(254, "validation.emailMaxLength"),
+  password: z
+    .string()
+    .min(1, "validation.passwordRequired")
+    .max(128, "validation.passwordMaxLength"),
 });
 
 // signupSchema
@@ -12,18 +15,24 @@ export const signupSchema = z
     username: z
       .string()
       .trim()
-      .min(1, "Username is required")
-      .max(150)
-      .regex(/^[\p{L}\p{N}_@.+-]+$/u, "Invalid username"),
-    email: z.string().trim().email("Invalid email address").max(254),
+      .min(1, "validation.usernameRequired")
+      .max(150, "validation.usernameMaxLength")
+      .regex(/^[\p{L}\p{N}_@.+-]+$/u, "validation.usernameInvalid"),
+    email: z.string().trim().email("validation.invalidEmail").max(254, "validation.emailMaxLength"),
     password: z
       .string()
-      .min(8, "Password must be at least 8 characters")
-      .max(128, "Password must be at most 128 characters"),
-    confirmPassword: z.string().min(8).max(128),
+      .min(8, "validation.passwordMinLength")
+      .max(128, "validation.passwordMaxLength")
+      .refine((password) => !/^\d+$/.test(password), {
+        message: "validation.passwordNumeric",
+      }),
+    confirmPassword: z
+      .string()
+      .min(8, "validation.confirmPasswordMinLength")
+      .max(128, "validation.confirmPasswordMaxLength"),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: "Passwords don't match",
+    message: "validation.passwordMismatch",
     path: ["confirmPassword"],
   });
 

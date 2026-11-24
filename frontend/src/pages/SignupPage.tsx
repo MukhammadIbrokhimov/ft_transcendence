@@ -16,9 +16,7 @@ const SignupPage = () => {
     resolver: zodResolver(signupSchema),
   });
 
-  const onSubmit = (data: SignupFormData) => {
-    console.log(data);
-  };
+  const onSubmit = () => {};
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen gap-4 bg-background">
@@ -57,7 +55,7 @@ const SignupPage = () => {
         />
         <button
           type="submit"
-          className="w-full bg-primary text-text py-2 px-4 rounded-md hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-primary"
+          className="w-full bg-primary text-background py-2 px-4 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
         >
           {t("signup.signup")}
         </button>
