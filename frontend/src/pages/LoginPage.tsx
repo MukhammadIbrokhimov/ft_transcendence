@@ -23,6 +23,7 @@ const LoginPage = () => {
     <div className="flex flex-col items-center justify-center min-h-screen gap-4 bg-background">
       <h1 className="text-2xl font-bold text-text">{t("login.title")}</h1>
       <form
+        noValidate
         onSubmit={handleSubmit(onSubmit)}
         className="w-full max-w-sm space-y-4 bg-surface p-6 rounded-lg shadow-md"
       >
