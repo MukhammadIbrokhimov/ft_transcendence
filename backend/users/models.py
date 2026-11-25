@@ -21,7 +21,7 @@ class User(AbstractUser):
     photo = models.CharField(
         max_length=255,
         blank=True,
-        default="profile_photos/default.png",
+        default="",
     )
 
     # tracks accounts creation and updates

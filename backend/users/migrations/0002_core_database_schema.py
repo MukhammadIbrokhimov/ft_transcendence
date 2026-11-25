@@ -48,9 +48,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="user",
             name="photo",
-            field=models.CharField(
-                blank=True, default="profile_photos/default.png", max_length=255
-            ),
+            field=models.CharField(blank=True, default="", max_length=255),
         ),
         migrations.AddField(
             model_name="user",
