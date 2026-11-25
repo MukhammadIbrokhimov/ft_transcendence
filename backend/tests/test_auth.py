@@ -5,7 +5,9 @@ from users.models import User
 
 
 def make_user() -> User:
-    return User.objects.create_user(username="ana", email="ana@b.com", password="secret123")
+    return User.objects.create_user(
+        username="ana", email="ana@b.com", password="secret123", display_name="AnathePongQueen"
+    )
 
 
 def test_me_requires_login(client: Client, db: None) -> None:
@@ -23,7 +25,12 @@ def test_me_returns_user(client: Client, db: None) -> None:
 def test_signup_creates_user_and_logs_in(client: Client, db: None) -> None:
     r = client.post(
         "/api/auth/signup",
-        {"username": "ana", "email": "ana@db.com", "password": "Str0ng-pass!"},
+        {
+            "username": "ana",
+            "email": "ana@db.com",
+            "password": "Str0ng-pass!",
+            "display_name": "AnathePongQueen",
+        },
         content_type="application/json",
     )
     assert r.status_code == 201
@@ -40,7 +47,12 @@ def test_signup_rejects_duplicate_email(client: Client, db: None) -> None:
     make_user()
     r = client.post(
         "/api/auth/signup",
-        {"username": "bob", "email": "ANA@b.com", "password": "Str0ng-pass"},
+        {
+            "username": "bob",
+            "email": "ANA@b.com",
+            "password": "Str0ng-pass",
+            "display_name": "BobthePaddleKing",
+        },
         content_type="application/json",
     )
     assert r.status_code == 400
@@ -103,7 +115,12 @@ def test_signup_rejects_username_in_other_case(client: Client, db: None) -> None
     make_user()
     r = client.post(
         "/api/auth/signup",
-        {"username": "Ana", "email": "other@b.com", "password": "Str0ng-pass!"},
+        {
+            "username": "Ana",
+            "email": "other@b.com",
+            "password": "Str0ng-pass!",
+            "display_name": "AnatheSpinMaster",
+        },
         content_type="application/json",
     )
     assert r.status_code == 400
@@ -129,14 +146,24 @@ def test_signup_needs_csrf_token(db: None) -> None:
     browser = Client(enforce_csrf_checks=True)
     r = browser.post(
         "/api/auth/signup",
-        {"username": "bob", "email": "bob@b.com", "password": "Str0ng-pass!"},
+        {
+            "username": "bob",
+            "email": "bob@b.com",
+            "password": "Str0ng-pass!",
+            "display_name": "BobthePaddleKing",
+        },
         content_type="application/json",
     )
     assert r.status_code == 403
     assert User.objects.count() == 0
 
 
-GOOD_SIGNUP = {"username": "newuser", "email": "new@b.com", "password": "Str0ng-pass"}
+GOOD_SIGNUP = {
+    "username": "newuser",
+    "email": "new@b.com",
+    "password": "Str0ng-pass",
+    "display_name": "NewUserthePixelNinja",
+}
 
 
 @pytest.mark.parametrize(
@@ -182,7 +209,12 @@ def test_signup_returns_all_field_errors_at_once(client: Client, db: None) -> No
     make_user()
     r = client.post(
         "/api/auth/signup",
-        {"username": "newuser", "email": "ana@b.com", "password": "123"},
+        {
+            "username": "newuser",
+            "email": "ana@b.com",
+            "password": "123",
+            "display_name": "NewUserthePixelNinja",
+        },
         content_type="application/json",
     )
     assert r.status_code == 400

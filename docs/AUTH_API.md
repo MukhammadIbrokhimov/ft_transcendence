@@ -47,7 +47,7 @@ await fetch("/api/auth/logout", {
 
 ### `POST /api/auth/signup`
 
-Body: `{"username": "...", "email": "...", "password": "..."}`
+Body: `{"username": "...", "email": "...", "password": "...", "display_name": "..."}`
 
 - 201: the created user. The user is now logged in.
 - 400: field errors, for example:
@@ -67,6 +67,7 @@ decides):
 |---|---|
 | `username` | required, max 150 chars, letters, digits and `@ . + - _` only, unique |
 | `email` | required, valid email format, max 254 chars, unique (ignoring case) |
+| `display_name` | required, max 150 chars, unique (ignoring case) |
 | `password` | required, 8 to 128 chars, not too similar to the username or email, not a common password, not entirely numeric. Spaces are kept as typed. |
 
 ### `POST /api/auth/login`
