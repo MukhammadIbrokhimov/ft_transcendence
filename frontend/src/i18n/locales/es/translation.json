@@ -43,5 +43,38 @@
       "title": "Algo salió mal",
       "home": "Volver al inicio"
     }
+  },
+  "login": {
+    "title": "Iniciar sesión",
+    "username": "Nombre de usuario",
+    "email": "Correo electrónico",
+    "password": "Contraseña",
+    "login": "Iniciar sesión",
+    "dontHaveAccount": "¿No tienes una cuenta?",
+    "signup": "Registrarse"
+  },
+  "signup": {
+    "title": "Registrarse",
+    "username": "Nombre de usuario",
+    "email": "Correo electrónico",
+    "password": "Contraseña",
+    "confirmPassword": "Confirmar contraseña",
+    "signup": "Registrarse"
+  },
+  "validation": {
+    "usernameRequired": "El nombre de usuario es obligatorio",
+    "usernameMaxLength": "El nombre de usuario debe tener como máximo 150 caracteres",
+    "usernameInvalid": "El nombre de usuario solo puede contener letras, números y los siguientes caracteres: _@.+-",
+    "emailRequired": "El correo electrónico es obligatorio",
+    "invalidEmail": "Dirección de correo electrónico inválida",
+    "emailMaxLength": "El correo electrónico debe tener como máximo 254 caracteres",
+    "passwordRequired": "La contraseña es obligatoria",
+    "passwordMinLength": "La contraseña debe tener al menos 8 caracteres",
+    "passwordMaxLength": "La contraseña debe tener como máximo 128 caracteres",
+    "confirmPasswordRequired": "Confirmar contraseña es obligatorio",
+    "confirmPasswordMinLength": "Confirmar contraseña debe tener al menos 8 caracteres",
+    "confirmPasswordMaxLength": "Confirmar contraseña debe tener como máximo 128 caracteres",
+    "passwordMismatch": "Las contraseñas no coinciden",
+    "passwordNumeric": "La contraseña no puede consistir únicamente en números"
   }
 }
