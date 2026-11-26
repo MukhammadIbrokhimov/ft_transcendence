@@ -89,9 +89,7 @@ def test_avatar_fake_type_rejected(api: APIClient, ana: User) -> None:
         (b"RIFF\x00\x00\x00\x00WEBP" + b"\x00" * 20, ".webp"),
     ],
 )
-def test_jpeg_and_webp_accepted(
-    api: APIClient, ana: User, content: bytes, extension: str
-) -> None:
+def test_jpeg_and_webp_accepted(api: APIClient, ana: User, content: bytes, extension: str) -> None:
     r = api.patch("/api/users/me", {"avatar": upload(content, "x.png")}, format="multipart")
     assert r.status_code == 200
     ana.refresh_from_db()
