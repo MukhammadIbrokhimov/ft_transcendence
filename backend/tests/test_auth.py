@@ -64,7 +64,7 @@ def test_login_valid_credentials(client: Client, db: None) -> None:
     make_user()
     r = client.post(
         "/api/auth/login",
-        {"username": "ana", "password": "secret123"},
+        {"email": "ana@b.com", "password": "secret123"},
         content_type="application/json",
     )
     assert r.status_code == 200
@@ -76,22 +76,22 @@ def test_login_wrong_password(client: Client, db: None) -> None:
     make_user()
     r = client.post(
         "/api/auth/login",
-        {"username": "ana", "password": "wrongpsw123"},
+        {"email": "ana@b.com", "password": "wrongpsw123"},
         content_type="application/json",
     )
     assert r.status_code == 400
     assert client.get("/api/auth/me").status_code == 403
 
 
-def test_login_unknown_username(client: Client, db: None) -> None:
+def test_login_unknown_email(client: Client, db: None) -> None:
     make_user()
     r = client.post(
         "/api/auth/login",
-        {"username": "nobody", "password": "secret123"},
+        {"email": "nobody@b.com", "password": "secret123"},
         content_type="application/json",
     )
     assert r.status_code == 400
-    assert r.json() == {"detail": "Invalid username or password"}
+    assert r.json() == {"detail": "Invalid email or password"}
 
 
 def test_logout_ends_session(client: Client, db: None) -> None:
@@ -130,7 +130,7 @@ def test_signup_rejects_username_in_other_case(client: Client, db: None) -> None
 def test_login_needs_csrf_token(db: None) -> None:
     make_user()
     browser = Client(enforce_csrf_checks=True)
-    data = {"username": "ana", "password": "secret123"}
+    data = {"email": "ana@b.com", "password": "secret123"}
     r = browser.post("/api/auth/login", data, content_type="application/json")
     assert r.status_code == 403
 
@@ -197,9 +197,11 @@ def test_signup_rejects_missing_field(client: Client, db: None, field: str) -> N
     assert field in r.json()
 
 
-@pytest.mark.parametrize(("field", "value"), [("username", "a" * 151), ("password", "x" * 129)])
+@pytest.mark.parametrize(
+    ("field", "value"), [("email", "a" * 250 + "@b.com"), ("password", "x" * 129)]
+)
 def test_login_rejects_too_long(client: Client, db: None, field: str, value: str) -> None:
-    data = {"username": "ana", "password": "secret123", field: value}
+    data = {"email": "ana@b.com", "password": "secret123", field: value}
     r = client.post("/api/auth/login", data, content_type="application/json")
     assert r.status_code == 400
     assert field in r.json()
@@ -220,3 +222,16 @@ def test_signup_returns_all_field_errors_at_once(client: Client, db: None) -> No
     assert r.status_code == 400
     assert "email" in r.json()
     assert "password" in r.json()
+
+
+def test_login_email_ignores_case(client: Client, db: None) -> None:
+    make_user()
+    r = client.post(
+        "/api/auth/login",
+        {
+            "email": "ANA@b.com",
+            "password": "secret123",
+        },
+        content_type="application/json",
+    )
+    assert r.status_code == 200

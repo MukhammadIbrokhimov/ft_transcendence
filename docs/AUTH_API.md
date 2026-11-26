@@ -72,12 +72,15 @@ decides):
 
 ### `POST /api/auth/login`
 
-Body: `{"username": "...", "password": "..."}`
+Body: `{"email": "...", "password": "..."}`
+
+Log in with the email, not the username. The email is matched ignoring case, so `Ana@B.com`
+logs into `ana@b.com`.
 
 - 200: the user. The user is now logged in.
-- 400: `{"detail": "Invalid username or password"}`. It's the same message for an unknown
-  username and a wrong password, so the API doesn't reveal which accounts exist.
-- 400 with field errors if a field is missing or too long (username max 150, password max 128).
+- 400: `{"detail": "Invalid email or password"}`. It's the same message for an unknown
+  email and a wrong password, so the API doesn't reveal which accounts exist.
+- 400 with field errors if a field is missing or too long (email max 254, password max 128).
 
 ### `POST /api/auth/logout`
 
