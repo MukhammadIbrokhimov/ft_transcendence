@@ -16,7 +16,9 @@ RUN uv sync --frozen --no-dev --no-install-project
 
 COPY . .
 
-RUN useradd --system --uid 10001 --no-create-home app && chmod +x entrypoint.sh
+RUN useradd --system --uid 10001 --no-create-home app \
+    && chmod +x entrypoint.sh \
+    && mkdir media && chown app media
 USER app
 
 EXPOSE 8000
