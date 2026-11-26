@@ -35,7 +35,7 @@ def signup(request: Request) -> Response:
     serializer = SignupSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     user = serializer.save()
-    login(request, user)
+    login(request, user, backend="users.backends.EmailBackend")
     return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
 
 
@@ -47,12 +47,12 @@ def login_view(request: Request) -> Response:
     serializer.is_valid(raise_exception=True)
     user = authenticate(
         request,
-        username=serializer.validated_data["username"],
+        email=serializer.validated_data["email"],
         password=serializer.validated_data["password"],
     )
     if user is None:
         return Response(
-            {"detail": "Invalid username or password"},
+            {"detail": "Invalid email or password"},
             status=status.HTTP_400_BAD_REQUEST,
         )
     login(request, user)
