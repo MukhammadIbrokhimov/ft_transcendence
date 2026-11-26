@@ -41,6 +41,8 @@ services:
     build: ./backend
     restart: unless-stopped
     environment: *backend-env
+    volumes:
+      - media:/app/media
     depends_on:
       db:
         condition: service_healthy
@@ -69,7 +71,9 @@ services:
       - "${HTTPS_PORT:-8443}:443"
     volumes:
       - certs:/etc/nginx/certs
+      - media:/srv/media:ro
 
 volumes:
   pgdata:
   certs:
+  media:
