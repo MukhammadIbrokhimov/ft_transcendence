@@ -31,9 +31,13 @@ jobs:
           filters: |
             backend:
               - 'backend/**'
+              - '.github/workflows/**'
             frontend:
               - 'frontend/**'
+              - '.github/workflows/**'
             infra:
+              - 'backend/**'
+              - 'frontend/**'
               - 'infra/**'
               - 'docker-compose.yml'
               - 'Makefile'
