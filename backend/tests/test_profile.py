@@ -120,3 +120,12 @@ def test_display_name_taken(api: APIClient, ana: User) -> None:
 def test_keeping_own_display_name_is_ok(api: APIClient) -> None:
     r = api.patch("/api/users/me", {"display_name": "AnathePongQueen"}, format="json")
     assert r.status_code == 200
+
+
+@pytest.mark.parametrize("name", ["", "  "])
+def test_blank_display_name_rejected(api: APIClient, ana: User, name: str) -> None:
+    r = api.patch("/api/users/me", {"display_name": name}, format="json")
+    assert r.status_code == 400
+    assert "display_name" in r.json()
+    ana.refresh_from_db()
+    assert ana.display_name == "AnathePongQueen"
