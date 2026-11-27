@@ -55,3 +55,6 @@ lint-frontend:
 
 smoke:
 	HTTPS_PORT=$(HTTPS_PORT) infra/scripts/smoke.sh
+
+seed:
+	docker compose exec backend python manage.py seed
