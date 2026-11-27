@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.db.models import Q
+from typing import Any
 
 from users.models import (
     FriendRequest,
@@ -47,7 +48,7 @@ SEED_TIME = datetime(2026, 11, 15, 12, tzinfo=UTC)
 class Command(BaseCommand):
     help = "Seed the database with development data (10 users, friendships, and matches)."
 
-    def handle(self, *args, **options):  # type: ignore[override]
+    def handle(self, *args: object, **options: object) -> None:
         with transaction.atomic():
             users = self._create_users()
             self._create_friendships(users)
@@ -176,7 +177,7 @@ class Command(BaseCommand):
             (Match.GameMode.SINGLE_PLAYER, None, MatchPlayer.PlayerType.AI, "Guest Player", 3, 7),
         ]
 
-        for idx, (game_mode, p1, opponent_type, guest_name, s1, s2) in enumerate(extra_scenarios):
+        for idx, (game_mode, first_player, opponent_type, guest_name, s1, s2) in enumerate(extra_scenarios):
             started = now - timedelta(days=idx + 5, hours=2)
             finished = started + timedelta(minutes=15)
 
@@ -201,16 +202,16 @@ class Command(BaseCommand):
             ):
                 raise CommandError("Conflicting existing local match")
 
-            participants = [
+            participants: list[dict[str, Any]] = [
                 {
                     "slot": 1,
-                    "user": p1,
+                    "user": first_player,
                     "player_type": (
                         MatchPlayer.PlayerType.USER
-                        if p1 is not None
+                        if first_player is not None
                         else MatchPlayer.PlayerType.GUEST
                     ),
-                    "guest_name": guest_name if p1 is None else None,
+                    "guest_name": guest_name if first_player is None else None,
                     "score": s1,
                     "is_winner": s1 > s2,
                 },
