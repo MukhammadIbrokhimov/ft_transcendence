@@ -1,9 +1,9 @@
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.db.models import Q
-from typing import Any
 
 from users.models import (
     FriendRequest,
