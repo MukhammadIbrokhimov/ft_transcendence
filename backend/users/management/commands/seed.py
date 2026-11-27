@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import UTC, datetime, timedelta
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -41,7 +41,7 @@ USERS = [
 ]
 
 DEFAULT_PASSWORD = "pong-pass-1234"
-SEED_TIME = datetime(2026, 11, 15, 12, tzinfo=dt_timezone.utc)
+SEED_TIME = datetime(2026, 11, 15, 12, tzinfo=UTC)
 
 
 class Command(BaseCommand):
