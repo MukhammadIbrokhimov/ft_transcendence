@@ -88,15 +88,16 @@ class ProfileUpdateSerializer(serializers.ModelSerializer[User]):
         return value
 
     def validate_avatar(self, value: UploadedFile[Any]) -> UploadedFile[Any]:
-        check_avatar(value)
+        extension = check_avatar(value)
+        value.name = f"{uuid4().hex}.{extension}"
         return value
 
     def update(self, instance: User, validated_data: dict[str, Any]) -> User:
         avatar = validated_data.pop("avatar", None)
+        old_photo = instance.photo
         if avatar is not None:
-            extension = check_avatar(avatar)
-            new_path = default_storage.save(f"avatars/{uuid4().hex}.{extension}", avatar)
-            if instance.photo:
-                default_storage.delete(instance.photo)
-            instance.photo = new_path
-        return super().update(instance, validated_data)
+            instance.photo = default_storage.save(f"avatars/{avatar.name}", avatar)
+        user = super().update(instance, validated_data)
+        if avatar is not None and old_photo:
+            default_storage.delete(old_photo)
+        return user
