@@ -66,13 +66,18 @@
   },
   "signup": {
     "title": "Signup",
+    "displayName": "Display Name",
     "username": "Username",
     "email": "Email",
     "password": "Password",
     "confirmPassword": "Confirm Password",
-    "signup": "Signup"
+    "signup": "Signup",
+    "alreadyHaveAccount": "Already have an account?",
+    "login": "Login"
   },
   "validation": {
+    "displayNameRequired": "Display Name is required",
+    "displayNameMaxLength": "Display Name must be at most 150 characters",
     "usernameRequired": "Username is required",
     "usernameMaxLength": "Username must be at most 150 characters",
     "usernameInvalid": "Username can only contain letters, numbers, and the following characters: _@.+-",

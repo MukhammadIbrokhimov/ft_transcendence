@@ -12,6 +12,11 @@ export const loginSchema = z.object({
 // signupSchema
 export const signupSchema = z
   .object({
+    display_name: z
+      .string()
+      .trim()
+      .min(1, "validation.displayNameRequired")
+      .max(150, "validation.displayNameMaxLength"),
     username: z
       .string()
       .trim()

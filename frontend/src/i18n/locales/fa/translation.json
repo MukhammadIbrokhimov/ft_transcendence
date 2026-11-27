@@ -66,13 +66,18 @@
   },
   "signup": {
     "title": "نام‌نویسی",
+    "displayName": "نام نمایشی",
     "username": "نام کاربری",
     "email": "ایمیل",
     "password": "گذرواژه",
     "confirmPassword": "پذیرش گذرواژه",
-    "signup": "پیوستن"
+    "signup": "پیوستن",
+    "alreadyHaveAccount": "از پیش پروندهٔ کاربری دارید؟",
+    "login": "درون‌شد"
   },
   "validation": {
+    "displayNameRequired": "نام نمایشی نیاز است",
+    "displayNameMaxLength": "نام نمایشی نباید بیشتر از 150 نویسه باشد",
     "usernameRequired": "نام کاربری نیاز است",
     "usernameMaxLength": "نام کاربری باید دست بالا ۱۵۰ نویسه باشد",
     "usernameInvalid": "نام کاربری تنها می‌تواند دارای واج، شماره و _@.+- باشد",

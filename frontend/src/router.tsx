@@ -9,6 +9,7 @@ import PrivacyPage from "./pages/PrivacyPage";
 import TermsPage from "./pages/TermsPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import ErrorPage from "./pages/ErrorPage";
+import ProtectedRoute from "./auth/ProtectedRoute";
 
 export const routes: RouteObject[] = [
   {
@@ -29,12 +30,17 @@ export const routes: RouteObject[] = [
         element: <SignupPage />,
       },
       {
-        path: "profile",
-        element: <ProfilePage />,
-      },
-      {
-        path: "game",
-        element: <GamePage />,
+        element: <ProtectedRoute />,
+        children: [
+          {
+            path: "profile",
+            element: <ProfilePage />,
+          },
+          {
+            path: "game",
+            element: <GamePage />,
+          }
+        ],
       },
       {
         path: "privacy-policy",

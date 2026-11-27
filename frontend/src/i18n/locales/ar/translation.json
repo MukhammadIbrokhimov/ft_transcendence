@@ -66,13 +66,18 @@
   },
   "signup": {
     "title": "التسجيل",
+    "displayName": "الاسم المعروض",
     "username": "اسم المستخدم",
     "email": "البريد الإلكتروني",
     "password": "كلمة المرور",
     "confirmPassword": "تأكيد كلمة المرور",
-    "signup": "التسجيل"
+    "signup": "التسجيل",
+    "alreadyHaveAccount": "هل لديك حساب بالفعل؟",
+    "login": "تسجيل الدخول"
   },
   "validation": {
+    "displayNameRequired": " الاسم المعروض مطلوب",
+    "displayNameMaxLength": "يجب ألا يزيد الاسم المعروض عن 150 حرفًا",
     "usernameRequired": "اسم المستخدم مطلوب",
     "usernameMaxLength": "يجب ألا يزيد اسم المستخدم عن 150 حرفًا",
     "usernameInvalid": "اسم المستخدم يحتوي على أحرف غير صالحة",

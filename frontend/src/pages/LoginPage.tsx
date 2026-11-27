@@ -4,10 +4,24 @@ import { loginSchema } from "../validation/authSchemas";
 import type { LoginFormData } from "../validation/authSchemas";
 import FormField from "../components/forms/FormField";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useNavigate, useLocation } from "react-router";
+import { useAuth } from "../auth/AuthContext";;
 
 const LoginPage = () => {
+  const { login } = useAuth();
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const requestedPath = location.state?.from?.pathname;
+
+  const from =
+    typeof requestedPath === "string" &&
+    requestedPath.startsWith("/") &&
+    !requestedPath.startsWith("//")
+        ? requestedPath
+        : "/";
+
 
   const {
     register,
@@ -17,7 +31,16 @@ const LoginPage = () => {
     resolver: zodResolver(loginSchema),
   });
 
-  const onSubmit = () => {};
+  const onSubmit = async (data: LoginFormData) => {
+    try {
+      await login(data);
+      const redirectPath = from === "/login" || from === "/signup" ? "/" : from;
+      navigate(redirectPath, { replace: true });
+    } catch (error) {
+      console.error(error);
+      // Handle error (e.g., show a notification)
+    }
+  };
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen gap-4 bg-background">

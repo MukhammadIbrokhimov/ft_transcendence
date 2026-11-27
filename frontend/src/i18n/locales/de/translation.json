@@ -70,9 +70,14 @@
     "email": "E-Mail",
     "password": "Passwort",
     "confirmPassword": "Passwort bestätigen",
-    "signup": "Registrieren"
+    "signup": "Registrieren",
+    "displayName": "Anzeigename",
+    "alreadyHaveAccount": "Haben Sie bereits ein Konto?",
+    "login": "Einloggen"
   },
   "validation": {
+    "displayNameRequired": "Anzeigename ist erforderlich",
+    "displayNameMaxLength": "Anzeigename darf höchstens 150 Zeichen lang sein",
     "usernameRequired": "Benutzername ist erforderlich",
     "usernameMaxLength": "Benutzername darf höchstens 150 Zeichen lang sein",
     "usernameInvalid": "Benutzername darf nur Buchstaben, Zahlen und die Zeichen _@.+- enthalten",

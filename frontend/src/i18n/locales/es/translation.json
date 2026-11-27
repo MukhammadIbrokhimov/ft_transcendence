@@ -66,13 +66,18 @@
   },
   "signup": {
     "title": "Registrarse",
+    "displayName": "Nombre para mostrar",
     "username": "Nombre de usuario",
     "email": "Correo electrónico",
     "password": "Contraseña",
     "confirmPassword": "Confirmar contraseña",
-    "signup": "Registrarse"
+    "signup": "Registrarse",
+    "alreadyHaveAccount": "¿Ya tienes una cuenta?",
+    "login": "Iniciar sesión"
   },
   "validation": {
+    "displayNameRequired": "El nombre de visualización es obligatorio",
+    "displayNameMaxLength": "El nombre de visualización debe tener como máximo 150 caracteres",
     "usernameRequired": "El nombre de usuario es obligatorio",
     "usernameMaxLength": "El nombre de usuario debe tener como máximo 150 caracteres",
     "usernameInvalid": "El nombre de usuario solo puede contener letras, números y los siguientes caracteres: _@.+-",
