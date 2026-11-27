@@ -177,7 +177,9 @@ class Command(BaseCommand):
             (Match.GameMode.SINGLE_PLAYER, None, MatchPlayer.PlayerType.AI, "Guest Player", 3, 7),
         ]
 
-        for idx, (game_mode, first_player, opponent_type, guest_name, s1, s2) in enumerate(extra_scenarios):
+        for idx, (game_mode, first_player, opponent_type, guest_name, s1, s2) in enumerate(
+            extra_scenarios
+        ):
             started = now - timedelta(days=idx + 5, hours=2)
             finished = started + timedelta(minutes=15)
 
