@@ -3,6 +3,7 @@ from .collision import check_paddle_collision, check_wall_collision
 from .paddle import Paddle
 from .score import Score
 from .settings import DEFAULT_SETTINGS, GameSettings
+from .state import GameState
 
 
 class GameEngine:
@@ -64,7 +65,7 @@ class GameEngine:
         if self.score.get_winner() is not None:
             self.game_over = True
 
-    def get_state(self) -> dict[str, object]:
+    def get_state(self) -> GameState:
         return {
             "ball": {
                 "x": self.ball.x,

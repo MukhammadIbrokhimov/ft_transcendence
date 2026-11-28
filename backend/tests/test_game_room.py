@@ -1,5 +1,6 @@
 import asyncio
 
+from game_engine.state import GameState
 from game_server.room import GameRoom
 
 
@@ -53,7 +54,7 @@ def test_empty_room_cannot_start() -> None:
     async def run() -> None:
         room = GameRoom()
 
-        async def broadcast(state: dict[str, object]) -> None:
+        async def broadcast(state: GameState) -> None:
             pass
 
         room.start(broadcast)
@@ -68,7 +69,7 @@ def test_room_cannot_start_two_loops() -> None:
         room = GameRoom()
         room.connections.add("client_1")
 
-        async def broadcast(state: dict[str, object]) -> None:
+        async def broadcast(state: GameState) -> None:
             pass
 
         room.start(broadcast)
@@ -92,7 +93,7 @@ def test_room_stops_game_loop() -> None:
         room.connections.add("client_1")
         broadcast_started = asyncio.Event()
 
-        async def broadcast(state: dict[str, object]) -> None:
+        async def broadcast(state: GameState) -> None:
             broadcast_started.set()
 
         room.start(broadcast)
@@ -119,9 +120,9 @@ def test_loop_stops_after_last_connection_leaves() -> None:
     async def run() -> None:
         room = GameRoom()
         room.connections.add("client_1")
-        states: list[dict[str, object]] = []
+        states: list[GameState] = []
 
-        async def broadcast(state: dict[str, object]) -> None:
+        async def broadcast(state: GameState) -> None:
             states.append(state)
             room.connections.clear()
 

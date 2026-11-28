@@ -3,6 +3,7 @@ from collections.abc import Awaitable, Callable
 from contextlib import suppress
 
 from game_engine.engine import GameEngine
+from game_engine.state import GameState
 
 from .loop import run_game_loop
 
@@ -27,7 +28,7 @@ class GameRoom:
 
     def start(
         self,
-        broadcast: Callable[[dict[str, object]], Awaitable[None]],
+        broadcast: Callable[[GameState], Awaitable[None]],
     ) -> None:
         if self.loop_task is not None and not self.loop_task.done():
             return

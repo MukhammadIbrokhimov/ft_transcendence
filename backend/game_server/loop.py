@@ -3,6 +3,7 @@ from collections.abc import Awaitable, Callable
 from time import monotonic
 
 from game_engine.engine import GameEngine
+from game_engine.state import GameState
 
 TICK_RATE = 60
 TICK_INTERVAL = 1 / TICK_RATE
@@ -11,7 +12,7 @@ TICK_INTERVAL = 1 / TICK_RATE
 async def run_game_loop(
     engine: GameEngine,
     get_inputs: Callable[[], tuple[int, int]],
-    broadcast: Callable[[dict[str, object]], Awaitable[None]],
+    broadcast: Callable[[GameState], Awaitable[None]],
     has_players: Callable[[], bool],
 ) -> None:
     next_tick = monotonic()

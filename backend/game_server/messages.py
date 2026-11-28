@@ -1,0 +1,32 @@
+from typing import Literal, TypedDict
+
+from game_engine.state import GameState, Player, ScoreState
+
+Direction = Literal[-1, 0, 1]
+
+
+class JoinMessage(TypedDict):
+    type: Literal["join"]
+    mode: Literal["local"]
+
+
+class InputMessage(TypedDict):
+    type: Literal["input"]
+    left: Direction
+    right: Direction
+
+
+class StateMessage(TypedDict):
+    type: Literal["state"]
+    state: GameState
+
+
+class EndMessage(TypedDict):
+    type: Literal["end"]
+    winner: Player
+    score: ScoreState
+    reason: Literal["win"]
+
+
+ClientMessage = JoinMessage | InputMessage
+ServerMessage = StateMessage | EndMessage
