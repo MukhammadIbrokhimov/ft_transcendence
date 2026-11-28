@@ -14,6 +14,7 @@ from users.models import Friendship, User
 from users.serializers import (
     LoginSerializer,
     ProfileUpdateSerializer,
+    PublicUserSerializer,
     SignupSerializer,
     UserSerializer,
 )
@@ -98,7 +99,7 @@ def friend_view(request: Request, user_id: int) -> Response:
 
     _, created = Friendship.objects.get_or_create(user_1=user_1, user_2=user_2)
     return Response(
-        UserSerializer(other).data,
+        PublicUserSerializer(other).data,
         status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
     )
 
@@ -111,4 +112,4 @@ def friend_list_view(request: Request) -> Response:
         "user_1", "user_2"
     )
     friends = [f.user_2 if f.user_1_id == me.pk else f.user_1 for f in friendships]
-    return Response(UserSerializer(friends, many=True).data)
+    return Response(PublicUserSerializer(friends, many=True).data)

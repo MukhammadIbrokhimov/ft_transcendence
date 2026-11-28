@@ -91,3 +91,10 @@ def test_list_only_shows_my_friends(client: Client, ana: User, bob: User) -> Non
 def test_friends_require_login(client: Client, db: None, method: str, url: str) -> None:
     r = getattr(client, method)(url)
     assert r.status_code == 403
+
+
+def test_friends_responses_hide_email(ana_client: Client, bob: User) -> None:
+    added = ana_client.post(f"/api/friends/{bob.pk}")
+    assert "email" not in added.json()
+    listed = ana_client.get("/api/friends")
+    assert "email" not in listed.json()[0]

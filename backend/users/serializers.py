@@ -27,6 +27,11 @@ class UserSerializer(serializers.ModelSerializer[User]):
         return DEFAULT_AVATAR_URL
 
 
+class PublicUserSerializer(UserSerializer):
+    class Meta(UserSerializer.Meta):
+        fields = ["id", "username", "display_name", "avatar"]
+
+
 class SignupSerializer(serializers.ModelSerializer[User]):
     email = serializers.EmailField(max_length=254)
     password = serializers.CharField(write_only=True, max_length=128, trim_whitespace=False)
