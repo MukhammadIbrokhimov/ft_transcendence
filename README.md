@@ -36,6 +36,7 @@ Open <https://localhost:8443> and click through the self-signed cert warning. `h
 | Command | What it does |
 |---|---|
 | `make smoke` | checks `/api/health` and `/` through the proxy (waits up to 90 s) |
+| `make seed` | Populate the development database with demo users, friendships, friend requests, and matches. Safe to run multiple times. |
 | `make logs` / `make ps` | follow logs / list containers |
 | `make test` | backend pytest and frontend vitest (leaves `db` running; `make down` stops it) |
 | `make lint` | ruff, mypy, eslint, prettier, tsc |
