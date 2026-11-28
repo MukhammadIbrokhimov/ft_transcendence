@@ -3,6 +3,7 @@ import asyncio
 import json
 
 from asgiref.testing import ApplicationCommunicator
+from django.contrib.auth.models import AnonymousUser, User
 from django.test import override_settings
 
 from game_server.consumer import GameConsumer
@@ -25,6 +26,7 @@ def test_game_websocket() -> None:
                 "type": "websocket",
                 "path": "/ws/game/",
                 "headers": [],
+                "user": User(username="test_player"),
             },
         )
 
@@ -71,5 +73,49 @@ def test_game_websocket() -> None:
         assert not consumer.room.has_players()
         assert consumer.room.loop_task is None
         assert task.done()
+
+    asyncio.run(run())
+
+
+@override_settings(
+    CHANNEL_LAYERS={
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer",
+        }
+    }
+)
+def test_anonymous_websocket_rejected() -> None:
+    async def run() -> None:
+        consumer = GameConsumer()
+
+        communicator = ApplicationCommunicator(
+            consumer,
+            {
+                "type": "websocket",
+                "path": "/ws/game/",
+                "headers": [],
+                "user": AnonymousUser(),
+            },
+        )
+
+        await communicator.send_input(
+            {
+                "type": "websocket.connect",
+            }
+        )
+
+        response = await communicator.receive_output()
+
+        assert response["type"] == "websocket.close"
+        assert not hasattr(consumer, "room")
+
+        await communicator.send_input(
+            {
+                "type": "websocket.disconnect",
+                "code": 1000,
+            }
+        )
+
+        await communicator.wait()
 
     asyncio.run(run())

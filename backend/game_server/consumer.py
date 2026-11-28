@@ -8,6 +8,10 @@ from .room import GameRoom
 
 class GameConsumer(AsyncJsonWebsocketConsumer):
     async def connect(self) -> None:
+        if not self.scope["user"].is_authenticated:
+            await self.close()
+            return
+
         self.room = GameRoom()
         await self.accept()
 
@@ -64,5 +68,8 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
             await self.send_json(end_message)
 
     async def disconnect(self, close_code: int) -> None:
+        if not hasattr(self, "room"):
+            return
+
         self.room.connections.discard(self.channel_name)
         await self.room.stop()
