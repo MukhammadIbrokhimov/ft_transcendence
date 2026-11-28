@@ -197,7 +197,7 @@ class Command(BaseCommand):
             started = now - timedelta(days=idx + 5, hours=2)
             finished = started + timedelta(minutes=15)
 
-            participants: list[dict[str, Any]] = [
+            participants = [
                 {
                     "slot": 1,
                     "user": first_player,
@@ -251,7 +251,7 @@ class Command(BaseCommand):
             finished = started + timedelta(minutes=15)
             winner = p1 if s1 > s2 else p2
 
-            participants: list[dict[str, Any]] = [
+            participants = [
                 {
                     "slot": slot,
                     "user": player,
@@ -275,7 +275,7 @@ class Command(BaseCommand):
             )
 
         # 1 in-progress online multiplayer match
-        participants: list[dict[str, Any]] = [
+        participants = [
             {
                 "slot": slot,
                 "user": player,
