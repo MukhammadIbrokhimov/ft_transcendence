@@ -122,3 +122,27 @@ await fetch("/api/users/me", {
 - 200: the updated user.
 - 400: field errors, e.g. `{"avatar": ["The avatar must be 2 MB or smaller."]}`.
 - 403: not logged in, or CSRF token missing.
+## Friends
+
+Login needed for all three. POST and DELETE need the `X-CSRFToken` header. Friendship is
+mutual: if Ana adds Bob, both see each other in their list.
+
+### `GET /api/friends`
+
+- 200: a list of users (same shape as above), e.g. `[{"id": 2, "username": "bob", ...}]`.
+  Empty list if you have no friends.
+
+### `POST /api/friends/{id}`
+
+Adds the user with that id as a friend. No body.
+
+- 201: the new friend (user JSON).
+- 200: you were already friends. Nothing changes.
+- 400: `{"detail": "You can't be friends with yourself."}`
+- 404: no user with that id.
+
+### `DELETE /api/friends/{id}`
+
+- 204: removed. Also 204 if you weren't friends.
+- 400: the id is your own.
+- 404: no user with that id.

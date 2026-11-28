@@ -6,4 +6,5 @@ urlpatterns = [
     path("api/auth/", include("users.urls")),
     path("api/users/", include("users.profile_urls")),
     path("api/", include("core.urls")),
+    path("api/", include("users.friends_urls")),
 ]
