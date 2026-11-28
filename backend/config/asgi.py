@@ -12,6 +12,7 @@ from django.conf import settings  # noqa: E402
 from django.core.exceptions import ImproperlyConfigured  # noqa: E402
 
 from config.settings import DEV_SECRET_KEY  # noqa: E402
+from game_server.routing import websocket_urlpatterns  # noqa: E402
 
 if not settings.DEBUG and settings.SECRET_KEY == DEV_SECRET_KEY:
     raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set when DJANGO_DEBUG is off")
@@ -19,6 +20,8 @@ if not settings.DEBUG and settings.SECRET_KEY == DEV_SECRET_KEY:
 application = ProtocolTypeRouter(
     {
         "http": django_asgi_app,
-        "websocket": AllowedHostsOriginValidator(AuthMiddlewareStack(URLRouter([]))),
+        "websocket": AllowedHostsOriginValidator(
+            AuthMiddlewareStack(URLRouter(websocket_urlpatterns))
+        ),
     }
 )
