@@ -14,8 +14,11 @@ Session-based auth (Django sessions + DRF). Base path: `/api/auth/`. All bodies 
 "User" in responses is always:
 
 ```json
-{"id": 1, "username": "ana", "email": "ana@b.com"}
+{"id": 1, "username": "ana", "email": "ana@b.com", "display_name": "Ana", "avatar": "/default-avatar.png"}
 ```
+
+`avatar` is always a URL: `/media/avatars/<file>` if the user uploaded one, otherwise
+`/default-avatar.png`.
 
 The password is never returned.
 
@@ -93,3 +96,29 @@ No body. Needs the `X-CSRFToken` header.
 
 - 200: the logged-in user.
 - 403: not logged in.
+
+## Profile
+
+### `PATCH /api/users/me`
+
+Login needed. Send only the fields you want to change. Needs the `X-CSRFToken` header.
+
+- `display_name`: max 150 chars, unique (ignoring case).
+- `avatar`: a PNG, JPEG or WEBP image, max 2 MB. The server checks the file content, not
+  its name. Send it as `multipart/form-data` (use `FormData`, and don't set `Content-Type`
+  yourself). A name change alone can be sent as JSON.
+
+```ts
+const form = new FormData();
+form.append("avatar", file);
+await fetch("/api/users/me", {
+  method: "PATCH",
+  credentials: "include",
+  headers: { "X-CSRFToken": csrftoken },
+  body: form,
+});
+```
+
+- 200: the updated user.
+- 400: field errors, e.g. `{"avatar": ["The avatar must be 2 MB or smaller."]}`.
+- 403: not logged in, or CSRF token missing.

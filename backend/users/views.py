@@ -8,7 +8,12 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from users.models import User
-from users.serializers import LoginSerializer, SignupSerializer, UserSerializer
+from users.serializers import (
+    LoginSerializer,
+    ProfileUpdateSerializer,
+    SignupSerializer,
+    UserSerializer,
+)
 
 
 def enforce_csrf(request: Request) -> None:
@@ -63,3 +68,12 @@ def login_view(request: Request) -> Response:
 def logout_view(request: Request) -> Response:
     logout(request)
     return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(["PATCH"])
+def update_profile(request: Request) -> Response:
+    assert isinstance(request.user, User)
+    serializer = ProfileUpdateSerializer(request.user, data=request.data, partial=True)
+    serializer.is_valid(raise_exception=True)
+    serializer.save()
+    return Response(UserSerializer(request.user).data)
