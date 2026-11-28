@@ -1,16 +1,30 @@
-from typing import Any
+from __future__ import annotations
 
+from typing import Any
+from uuid import uuid4
+
+from django.conf import settings
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.files.storage import default_storage
+from django.core.files.uploadedfile import UploadedFile
 from rest_framework import serializers
 
+from users.avatars import DEFAULT_AVATAR_URL, check_avatar
 from users.models import User
 
 
 class UserSerializer(serializers.ModelSerializer[User]):
+    avatar = serializers.SerializerMethodField()
+
     class Meta:
         model = User
-        fields = ["id", "username", "email"]
+        fields = ["id", "username", "email", "display_name", "avatar"]
+
+    def get_avatar(self, user: User) -> str:
+        if user.photo:
+            return settings.MEDIA_URL + user.photo
+        return DEFAULT_AVATAR_URL
 
 
 class SignupSerializer(serializers.ModelSerializer[User]):
@@ -55,3 +69,35 @@ class SignupSerializer(serializers.ModelSerializer[User]):
 class LoginSerializer(serializers.Serializer[Any]):
     email = serializers.EmailField(max_length=254)
     password = serializers.CharField(write_only=True, max_length=128, trim_whitespace=False)
+
+
+class ProfileUpdateSerializer(serializers.ModelSerializer[User]):
+    display_name = serializers.CharField(max_length=150, required=False)
+    avatar = serializers.FileField(write_only=True, required=False)
+
+    class Meta:
+        model = User
+        fields = ["display_name", "avatar"]
+
+    def validate_display_name(self, value: str) -> str:
+        taken = User.objects.filter(display_name__iexact=value)
+        if self.instance is not None:
+            taken = taken.exclude(pk=self.instance.pk)
+        if taken.exists():
+            raise serializers.ValidationError("A user with that display name already exists.")
+        return value
+
+    def validate_avatar(self, value: UploadedFile[Any]) -> UploadedFile[Any]:
+        extension = check_avatar(value)
+        value.name = f"{uuid4().hex}.{extension}"
+        return value
+
+    def update(self, instance: User, validated_data: dict[str, Any]) -> User:
+        avatar = validated_data.pop("avatar", None)
+        old_photo = instance.photo
+        if avatar is not None:
+            instance.photo = default_storage.save(f"avatars/{avatar.name}", avatar)
+        user = super().update(instance, validated_data)
+        if avatar is not None and old_photo:
+            default_storage.delete(old_photo)
+        return user
