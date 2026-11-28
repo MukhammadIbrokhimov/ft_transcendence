@@ -2,7 +2,7 @@ COMPOSE    := docker compose
 HTTPS_PORT ?= $(or $(shell sed -n 's/^HTTPS_PORT=//p' .env 2>/dev/null),8443)
 UV_IMAGE   := ghcr.io/astral-sh/uv:0.13.7-python3.13-trixie-slim
 
-.PHONY: all up down logs ps clean re test test-backend test-frontend lint lint-backend lint-frontend smoke
+.PHONY: all up down logs ps clean re test test-backend test-frontend lint lint-backend lint-frontend smoke seed
 
 all: up
 
