@@ -105,6 +105,39 @@ class Command(BaseCommand):
 
         self.stdout.write(f"  ensured up to {len(requests)} friend requests")
 
+    def _ensure_match(
+        self,
+        *,
+        started_at: datetime,
+        match_defaults: dict[str, Any],
+        participants: list[dict[str, Any]],
+    ) -> None:
+        match, created = Match.objects.get_or_create(
+            started_at=started_at,
+            tournament=None,
+            defaults=match_defaults,
+        )
+
+        if not created and any(
+            getattr(match, field) != value for field, value in match_defaults.items()
+        ):
+            raise CommandError("Conflicting existing match")
+
+        for participant in participants:
+            slot = participant["slot"]
+            defaults = {key: value for key, value in participant.items() if key != "slot"}
+
+            match_player, created = MatchPlayer.objects.get_or_create(
+                match=match,
+                slot=slot,
+                defaults=defaults,
+            )
+
+            if not created and any(
+                getattr(match_player, field) != value for field, value in defaults.items()
+            ):
+                raise CommandError("Conflicting existing match player")
+
     def _create_local_matches(self, users: list[User]) -> None:
         now = SEED_TIME
 
@@ -119,49 +152,30 @@ class Command(BaseCommand):
         for idx, (p1, p2, s1, s2) in enumerate(scenarios):
             started = now - timedelta(days=idx + 1, hours=2)
             finished = started + timedelta(minutes=15)
+            winner = p1 if s1 > s2 else p2
 
-            match, created = Match.objects.get_or_create(
+            participants: list[dict[str, Any]] = [
+                {
+                    "slot": slot,
+                    "user": player,
+                    "player_type": MatchPlayer.PlayerType.USER,
+                    "score": score,
+                    "is_winner": player == winner,
+                }
+                for slot, player, score in [(1, p1, s1), (2, p2, s2)]
+            ]
+
+            self._ensure_match(
                 started_at=started,
-                tournament=None,
-                defaults={
+                match_defaults={
                     "play_mode": Match.PlayMode.LOCAL,
                     "game_mode": Match.GameMode.MULTIPLAYER,
                     "status": Match.Status.FINISHED,
                     "end_reason": Match.EndReason.SCORE,
                     "finished_at": finished,
                 },
+                participants=participants,
             )
-
-            if not created and (
-                match.play_mode != Match.PlayMode.LOCAL
-                or match.game_mode != Match.GameMode.MULTIPLAYER
-                or match.status != Match.Status.FINISHED
-                or match.end_reason != Match.EndReason.SCORE
-                or match.finished_at != finished
-            ):
-                raise CommandError("Conflicting existing local match")
-
-            winner = p1 if s1 > s2 else p2
-
-            for slot, player, score in [(1, p1, s1), (2, p2, s2)]:
-                match_player, created = MatchPlayer.objects.get_or_create(
-                    match=match,
-                    slot=slot,
-                    defaults={
-                        "user": player,
-                        "player_type": MatchPlayer.PlayerType.USER,
-                        "score": score,
-                        "is_winner": player == winner,
-                    },
-                )
-
-                if not created and (
-                    match_player.user_id != player.pk
-                    or match_player.player_type != MatchPlayer.PlayerType.USER
-                    or match_player.score != score
-                    or match_player.is_winner != (player == winner)
-                ):
-                    raise CommandError("Conflicting existing local match player")
 
         # (game_mode, player1, player2_type, guest_name, scores)
         extra_scenarios = [
@@ -182,27 +196,6 @@ class Command(BaseCommand):
         ):
             started = now - timedelta(days=idx + 5, hours=2)
             finished = started + timedelta(minutes=15)
-
-            match, created = Match.objects.get_or_create(
-                started_at=started,
-                tournament=None,
-                defaults={
-                    "play_mode": Match.PlayMode.LOCAL,
-                    "game_mode": game_mode,
-                    "status": Match.Status.FINISHED,
-                    "end_reason": Match.EndReason.SCORE,
-                    "finished_at": finished,
-                },
-            )
-
-            if not created and (
-                match.play_mode != Match.PlayMode.LOCAL
-                or match.game_mode != game_mode
-                or match.status != Match.Status.FINISHED
-                or match.end_reason != Match.EndReason.SCORE
-                or match.finished_at != finished
-            ):
-                raise CommandError("Conflicting existing local match")
 
             participants: list[dict[str, Any]] = [
                 {
@@ -229,20 +222,17 @@ class Command(BaseCommand):
                 },
             ]
 
-            for participant in participants:
-                slot = participant["slot"]
-                defaults = {k: v for k, v in participant.items() if k != "slot"}
-
-                match_player, created = MatchPlayer.objects.get_or_create(
-                    match=match,
-                    slot=slot,
-                    defaults=defaults,
-                )
-
-                if not created and any(
-                    getattr(match_player, field) != value for field, value in defaults.items()
-                ):
-                    raise CommandError("Conflicting existing local match player")
+            self._ensure_match(
+                started_at=started,
+                match_defaults={
+                    "play_mode": Match.PlayMode.LOCAL,
+                    "game_mode": game_mode,
+                    "status": Match.Status.FINISHED,
+                    "end_reason": Match.EndReason.SCORE,
+                    "finished_at": finished,
+                },
+                participants=participants,
+            )
 
         self.stdout.write("  ensured 7 finished local matches")
 
@@ -259,82 +249,49 @@ class Command(BaseCommand):
         for idx, (p1, p2, s1, s2) in enumerate(scenarios):
             started = base_time - timedelta(hours=idx * 3 + 1)
             finished = started + timedelta(minutes=15)
+            winner = p1 if s1 > s2 else p2
 
-            match, created = Match.objects.get_or_create(
+            participants: list[dict[str, Any]] = [
+                {
+                    "slot": slot,
+                    "user": player,
+                    "player_type": MatchPlayer.PlayerType.USER,
+                    "score": score,
+                    "is_winner": player == winner,
+                }
+                for slot, player, score in [(1, p1, s1), (2, p2, s2)]
+            ]
+
+            self._ensure_match(
                 started_at=started,
-                tournament=None,
-                defaults={
+                match_defaults={
                     "play_mode": Match.PlayMode.ONLINE,
                     "game_mode": Match.GameMode.MULTIPLAYER,
                     "status": Match.Status.FINISHED,
                     "end_reason": Match.EndReason.SCORE,
                     "finished_at": finished,
                 },
+                participants=participants,
             )
 
-            if not created and (
-                match.play_mode != Match.PlayMode.ONLINE
-                or match.game_mode != Match.GameMode.MULTIPLAYER
-                or match.status != Match.Status.FINISHED
-                or match.end_reason != Match.EndReason.SCORE
-                or match.finished_at != finished
-            ):
-                raise CommandError("Conflicting existing online match")
-
-            winner = p1 if s1 > s2 else p2
-
-            for slot, player, score in [(1, p1, s1), (2, p2, s2)]:
-                match_player, created = MatchPlayer.objects.get_or_create(
-                    match=match,
-                    slot=slot,
-                    defaults={
-                        "user": player,
-                        "player_type": MatchPlayer.PlayerType.USER,
-                        "score": score,
-                        "is_winner": player == winner,
-                    },
-                )
-
-                if not created and (
-                    match_player.user_id != player.pk
-                    or match_player.player_type != MatchPlayer.PlayerType.USER
-                    or match_player.score != score
-                    or match_player.is_winner != (player == winner)
-                ):
-                    raise CommandError("Conflicting existing online match player")
-
         # 1 in-progress online multiplayer match
-        match, created = Match.objects.get_or_create(
+        participants: list[dict[str, Any]] = [
+            {
+                "slot": slot,
+                "user": player,
+                "player_type": MatchPlayer.PlayerType.USER,
+            }
+            for slot, player in [(1, users[5]), (2, users[6])]
+        ]
+
+        self._ensure_match(
             started_at=base_time - timedelta(minutes=5),
-            tournament=None,
-            defaults={
+            match_defaults={
                 "play_mode": Match.PlayMode.ONLINE,
                 "game_mode": Match.GameMode.MULTIPLAYER,
                 "status": Match.Status.IN_PROGRESS,
             },
+            participants=participants,
         )
-
-        if not created and (
-            match.play_mode != Match.PlayMode.ONLINE
-            or match.game_mode != Match.GameMode.MULTIPLAYER
-            or match.status != Match.Status.IN_PROGRESS
-        ):
-            raise CommandError("Conflicting existing in-progress online match")
-
-        for slot, player in [(1, users[5]), (2, users[6])]:
-            match_player, created = MatchPlayer.objects.get_or_create(
-                match=match,
-                slot=slot,
-                defaults={
-                    "user": player,
-                    "player_type": MatchPlayer.PlayerType.USER,
-                },
-            )
-
-            if not created and (
-                match_player.user_id != player.pk
-                or match_player.player_type != MatchPlayer.PlayerType.USER
-            ):
-                raise CommandError("Conflicting existing online match player")
 
         self.stdout.write("  ensured 3 finished + 1 in-progress online matches")
