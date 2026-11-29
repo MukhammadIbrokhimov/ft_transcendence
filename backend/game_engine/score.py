@@ -1,3 +1,6 @@
+from .state import Player
+
+
 class Score:
     def __init__(self) -> None:
         self.left = 0
@@ -11,7 +14,7 @@ class Score:
         else:
             raise ValueError("Unknown player")
 
-    def get_winner(self) -> str | None:
+    def get_winner(self) -> Player | None:
         if self.left >= 5:
             return "left"
         if self.right >= 5:
