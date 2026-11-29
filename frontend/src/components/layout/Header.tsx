@@ -6,7 +6,7 @@ import { useAuth } from "../../auth/AuthContext";
 
 const Header = () => {
   const { t, i18n } = useTranslation();
-  const { user, logout } = useAuth();
+  const { user, logout, isLoggingOut } = useAuth();
   const navigate = useNavigate();
 
   const handleLanguageChange = (event: ChangeEvent<HTMLSelectElement>) => {
@@ -23,16 +23,19 @@ const Header = () => {
   };
 
   return (
-    <header className="flex flex-wrap justify-between items-center gap-3 p-4 bg-surface border-b border-border">
-      <Link to="/">
-        <span className="text-xl font-bold text-primary break-words">
+    <header className="sticky top-0 z-50 flex items-center justify-between gap-4 px-5 py-3 bg-surface border-b border-border shadow-sm">
+      {/* Brand */}
+      <Link to="/" className="shrink-0">
+        <span className="text-xl sm:text-2xl font-bold tracking-tight text-primary">
           {t("header.title")}
         </span>
       </Link>
 
-      <div className="flex shrink-0 items-center gap-2 sm:gap-4 text-text">
+      {/* Header actions */}
+      <div className="flex items-center gap-3 sm:gap-5 text-text">
+        {/* Language selector */}
         <select
-          className="bg-surface text-text border border-border rounded px-2 py-1"
+          className="bg-background text-text border border-border rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
           aria-label={t("header.language")}
           value={i18n.resolvedLanguage}
           onChange={handleLanguageChange}
@@ -45,20 +48,38 @@ const Header = () => {
         </select>
 
         {user ? (
-          <div className="flex items-center gap-2">
-            <span>{user.display_name}</span>
+          <div className="flex items-center gap-3">
+            {/* User identity */}
+            <div className="flex items-center gap-2">
+              <img
+                src={user.avatar || "/default-avatar.png"}
+                alt={`${user.display_name}'s avatar`}
+                onError={(event) => {
+                  event.currentTarget.onerror = null;
+                  event.currentTarget.src = "/default-avatar.png";
+                }}
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover border-2 border-border"
+              />
+
+              <span className="hidden sm:block text-sm font-medium max-w-32 truncate">
+                {user.display_name}
+              </span>
+            </div>
+
+            {/* Logout */}
             <button
               type="button"
               onClick={handleLogout}
-              className="bg-primary text-background px-3 py-1 rounded hover:bg-primary/80 focus:outline-none focus:ring-2 focus:ring-primary"
+              disabled={isLoggingOut}
+              className="bg-primary text-background text-sm font-medium px-3 sm:px-4 py-2 rounded-lg hover:bg-primary/80 transition-colors focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {t("header.logout")}
+              {isLoggingOut ? t("common.loading") : t("header.logout")}
             </button>
           </div>
         ) : (
           <Link
             to="/login"
-            className="bg-primary text-background px-3 py-1 rounded hover:bg-primary/80 focus:outline-none focus:ring-2 focus:ring-primary"
+            className="bg-primary text-background text-sm font-medium px-4 py-2 rounded-lg hover:bg-primary/80 transition-colors focus:outline-none focus:ring-2 focus:ring-primary"
           >
             {t("header.login")}
           </Link>

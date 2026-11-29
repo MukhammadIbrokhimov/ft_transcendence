@@ -6,6 +6,7 @@ export type User = {
   username: string;
   email: string;
   display_name: string;
+  avatar: string | null;
 };
 
 export type SignupData = {
