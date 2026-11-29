@@ -351,3 +351,52 @@ def test_win_takes_priority_over_forfeit(player: User) -> None:
 
     assert participants[0].is_winner is True
     assert participants[1].is_winner is False
+
+
+@override_settings(
+    CHANNEL_LAYERS={
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer",
+        }
+    }
+)
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    "invalid_frame",
+    [
+        {"text": "not json"},
+        {"bytes": b"invalid binary frame"},
+    ],
+)
+def test_invalid_frame_does_not_break_room_cleanup(
+    player: User,
+    invalid_frame: dict[str, object],
+) -> None:
+    async def run() -> None:
+        consumer, communicator = await connect_player(player)
+
+        await join_game(communicator)
+
+        task = consumer.room.loop_task
+        assert task is not None
+
+        await communicator.send_input(
+            {
+                "type": "websocket.receive",
+                **invalid_frame,
+            }
+        )
+
+        await disconnect_player(communicator)
+
+        assert consumer.room.finished
+        assert not consumer.room.has_players()
+        assert consumer.room.loop_task is None
+        assert task.done()
+
+    asyncio.run(run())
+
+    match = Match.objects.get()
+
+    assert match.status == Match.Status.FINISHED
+    assert match.end_reason == Match.EndReason.FORFEIT

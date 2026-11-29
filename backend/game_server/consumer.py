@@ -1,3 +1,5 @@
+import json
+
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
@@ -17,6 +19,22 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
 
         self.room = GameRoom()
         await self.accept()
+
+    async def receive(
+        self,
+        text_data: str | None = None,
+        bytes_data: bytes | None = None,
+        **kwargs: object,
+    ) -> None:
+        if text_data is None:
+            return
+
+        try:
+            content = await self.decode_json(text_data)
+        except json.JSONDecodeError:
+            return
+
+        await self.receive_json(content, **kwargs)
 
     async def receive_json(
         self,
