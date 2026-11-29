@@ -2,7 +2,8 @@ from django.contrib.auth import authenticate, login, logout
 from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404
 from django.views.decorators.csrf import ensure_csrf_cookie
-from rest_framework import status
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view, inline_serializer
+from rest_framework import serializers, status
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.pagination import PageNumberPagination
@@ -26,12 +27,14 @@ def enforce_csrf(request: Request) -> None:
     SessionAuthentication().enforce_csrf(request)
 
 
+@extend_schema(responses={200: UserSerializer})
 @api_view(["GET"])
 def me(request: Request) -> Response:
     assert isinstance(request.user, User)
     return Response(UserSerializer(request.user).data)
 
 
+@extend_schema(responses={204: None})
 @api_view(["GET"])
 @permission_classes([AllowAny])
 @ensure_csrf_cookie
@@ -39,6 +42,7 @@ def csrf(request: Request) -> Response:
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+@extend_schema(request=SignupSerializer, responses={201: UserSerializer})
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def signup(request: Request) -> Response:
@@ -50,6 +54,7 @@ def signup(request: Request) -> Response:
     return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
 
 
+@extend_schema(request=LoginSerializer, responses={200: UserSerializer})
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def login_view(request: Request) -> Response:
@@ -70,12 +75,14 @@ def login_view(request: Request) -> Response:
     return Response(UserSerializer(user).data)
 
 
+@extend_schema(request=None, responses={204: None})
 @api_view(["POST"])
 def logout_view(request: Request) -> Response:
     logout(request)
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+@extend_schema(request=ProfileUpdateSerializer, responses={200: UserSerializer})
 @api_view(["PATCH"])
 def update_profile(request: Request) -> Response:
     assert isinstance(request.user, User)
@@ -85,6 +92,27 @@ def update_profile(request: Request) -> Response:
     return Response(UserSerializer(request.user).data)
 
 
+@extend_schema(
+    parameters=[
+        OpenApiParameter(
+            name="page",
+            type=int,
+            location=OpenApiParameter.QUERY,
+            required=False,
+        ),
+    ],
+    responses={
+        200: inline_serializer(
+            name="PaginatedMatchHistory",
+            fields={
+                "count": serializers.IntegerField(),
+                "next": serializers.URLField(allow_null=True),
+                "previous": serializers.URLField(allow_null=True),
+                "results": MatchHistorySerializer(many=True),
+            },
+        ),
+    },
+)
 @api_view(["GET"])
 def match_history(request: Request, user_id: int) -> Response:
     get_object_or_404(User, pk=user_id)
@@ -112,6 +140,16 @@ def match_history(request: Request, user_id: int) -> Response:
     return paginator.get_paginated_response(serializer.data)
 
 
+@extend_schema_view(
+    post=extend_schema(
+        request=None,
+        responses={200: PublicUserSerializer, 201: PublicUserSerializer},
+    ),
+    delete=extend_schema(
+        request=None,
+        responses={204: None},
+    ),
+)
 @api_view(["POST", "DELETE"])
 def friend_view(request: Request, user_id: int) -> Response:
     assert isinstance(request.user, User)
@@ -133,6 +171,7 @@ def friend_view(request: Request, user_id: int) -> Response:
     )
 
 
+@extend_schema(responses={200: PublicUserSerializer(many=True)})
 @api_view(["GET"])
 def friend_list_view(request: Request) -> Response:
     assert isinstance(request.user, User)
