@@ -90,7 +90,10 @@ def match_history(request: Request, user_id: int) -> Response:
     get_object_or_404(User, pk=user_id)
 
     matches = (
-        Match.objects.filter(players__user_id=user_id)
+        Match.objects.filter(
+            players__user_id=user_id,
+            status=Match.Status.FINISHED,
+        )
         .prefetch_related(
             Prefetch(
                 "players",

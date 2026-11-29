@@ -1,5 +1,6 @@
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from users.models import Match, MatchPlayer, User
@@ -32,12 +33,15 @@ def authenticated_client(user: User) -> APIClient:
 def test_match_history_is_paginated(players: tuple[User, User]) -> None:
     user, opponent = players
 
-    # Create 12 matches for the same user.
+    # Create 12 finished matches for the same user.
     for _ in range(12):
         match = Match.objects.create(
             play_mode=Match.PlayMode.ONLINE,
             game_mode=Match.GameMode.MULTIPLAYER,
-            status=Match.Status.PENDING,
+            status=Match.Status.FINISHED,
+            end_reason=Match.EndReason.SCORE,
+            started_at=timezone.now(),
+            finished_at=timezone.now(),
         )
 
         MatchPlayer.objects.create(
@@ -45,12 +49,16 @@ def test_match_history_is_paginated(players: tuple[User, User]) -> None:
             user=user,
             slot=1,
             player_type=MatchPlayer.PlayerType.USER,
+            score=7,
+            is_winner=True,
         )
         MatchPlayer.objects.create(
             match=match,
             user=opponent,
             slot=2,
             player_type=MatchPlayer.PlayerType.USER,
+            score=3,
+            is_winner=False,
         )
 
     client = authenticated_client(user)
@@ -82,7 +90,10 @@ def test_match_history_includes_ai_and_guest_matches(
     ai_match = Match.objects.create(
         play_mode=Match.PlayMode.LOCAL,
         game_mode=Match.GameMode.SINGLE_PLAYER,
-        status=Match.Status.PENDING,
+        status=Match.Status.FINISHED,
+        end_reason=Match.EndReason.SCORE,
+        started_at=timezone.now(),
+        finished_at=timezone.now(),
     )
 
     MatchPlayer.objects.create(
@@ -90,18 +101,25 @@ def test_match_history_includes_ai_and_guest_matches(
         user=user,
         slot=1,
         player_type=MatchPlayer.PlayerType.USER,
+        score=7,
+        is_winner=True,
     )
     MatchPlayer.objects.create(
         match=ai_match,
         slot=2,
         player_type=MatchPlayer.PlayerType.AI,
+        score=3,
+        is_winner=False,
     )
 
     # Local multiplayer match against a guest.
     guest_match = Match.objects.create(
         play_mode=Match.PlayMode.LOCAL,
         game_mode=Match.GameMode.MULTIPLAYER,
-        status=Match.Status.PENDING,
+        status=Match.Status.FINISHED,
+        end_reason=Match.EndReason.SCORE,
+        started_at=timezone.now(),
+        finished_at=timezone.now(),
     )
 
     MatchPlayer.objects.create(
@@ -109,12 +127,16 @@ def test_match_history_includes_ai_and_guest_matches(
         user=user,
         slot=1,
         player_type=MatchPlayer.PlayerType.USER,
+        score=7,
+        is_winner=True,
     )
     MatchPlayer.objects.create(
         match=guest_match,
         slot=2,
         player_type=MatchPlayer.PlayerType.GUEST,
         guest_name="Guest Sara",
+        score=3,
+        is_winner=False,
     )
 
     client = authenticated_client(user)
@@ -148,7 +170,10 @@ def test_match_history_returns_display_names(
     match = Match.objects.create(
         play_mode=Match.PlayMode.ONLINE,
         game_mode=Match.GameMode.MULTIPLAYER,
-        status=Match.Status.PENDING,
+        status=Match.Status.FINISHED,
+        end_reason=Match.EndReason.SCORE,
+        started_at=timezone.now(),
+        finished_at=timezone.now(),
     )
 
     MatchPlayer.objects.create(
@@ -156,12 +181,16 @@ def test_match_history_returns_display_names(
         user=user,
         slot=1,
         player_type=MatchPlayer.PlayerType.USER,
+        score=7,
+        is_winner=True,
     )
     MatchPlayer.objects.create(
         match=match,
         user=opponent,
         slot=2,
         player_type=MatchPlayer.PlayerType.USER,
+        score=3,
+        is_winner=False,
     )
 
     client = authenticated_client(user)
@@ -189,7 +218,10 @@ def test_match_history_only_returns_user_matches(
     user_match = Match.objects.create(
         play_mode=Match.PlayMode.LOCAL,
         game_mode=Match.GameMode.MULTIPLAYER,
-        status=Match.Status.PENDING,
+        status=Match.Status.FINISHED,
+        end_reason=Match.EndReason.SCORE,
+        started_at=timezone.now(),
+        finished_at=timezone.now(),
     )
 
     MatchPlayer.objects.create(
@@ -197,19 +229,26 @@ def test_match_history_only_returns_user_matches(
         user=user,
         slot=1,
         player_type=MatchPlayer.PlayerType.USER,
+        score=7,
+        is_winner=True,
     )
     MatchPlayer.objects.create(
         match=user_match,
         user=opponent,
         slot=2,
         player_type=MatchPlayer.PlayerType.USER,
+        score=3,
+        is_winner=False,
     )
 
     # Match involving only the opponent and a guest.
     other_match = Match.objects.create(
         play_mode=Match.PlayMode.LOCAL,
         game_mode=Match.GameMode.MULTIPLAYER,
-        status=Match.Status.PENDING,
+        status=Match.Status.FINISHED,
+        end_reason=Match.EndReason.SCORE,
+        started_at=timezone.now(),
+        finished_at=timezone.now(),
     )
 
     MatchPlayer.objects.create(
@@ -217,12 +256,16 @@ def test_match_history_only_returns_user_matches(
         user=opponent,
         slot=1,
         player_type=MatchPlayer.PlayerType.USER,
+        score=7,
+        is_winner=True,
     )
     MatchPlayer.objects.create(
         match=other_match,
         slot=2,
         player_type=MatchPlayer.PlayerType.GUEST,
         guest_name="Guest Sara",
+        score=3,
+        is_winner=False,
     )
 
     client = authenticated_client(user)
@@ -258,7 +301,10 @@ def test_match_history_orders_players_by_slot(
     match = Match.objects.create(
         play_mode=Match.PlayMode.ONLINE,
         game_mode=Match.GameMode.MULTIPLAYER,
-        status=Match.Status.PENDING,
+        status=Match.Status.FINISHED,
+        end_reason=Match.EndReason.SCORE,
+        started_at=timezone.now(),
+        finished_at=timezone.now(),
     )
 
     # Insert slot 2 first to verify ordering is independent of insertion order.
@@ -267,12 +313,16 @@ def test_match_history_orders_players_by_slot(
         user=opponent,
         slot=2,
         player_type=MatchPlayer.PlayerType.USER,
+        score=3,
+        is_winner=False,
     )
     MatchPlayer.objects.create(
         match=match,
         user=user,
         slot=1,
         player_type=MatchPlayer.PlayerType.USER,
+        score=7,
+        is_winner=True,
     )
 
     client = authenticated_client(user)
@@ -289,3 +339,96 @@ def test_match_history_orders_players_by_slot(
         "Player One",
         "Player Two",
     ]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "match_status",
+    [
+        Match.Status.PENDING,
+        Match.Status.IN_PROGRESS,
+        Match.Status.CANCELLED,
+    ],
+)
+def test_match_history_excludes_unfinished_matches(
+    players: tuple[User, User],
+    match_status: str,
+) -> None:
+    user, opponent = players
+
+    match = Match.objects.create(
+        play_mode=Match.PlayMode.ONLINE,
+        game_mode=Match.GameMode.MULTIPLAYER,
+        status=match_status,
+        started_at=timezone.now() if match_status == Match.Status.IN_PROGRESS else None,
+    )
+
+    MatchPlayer.objects.create(
+        match=match,
+        user=user,
+        slot=1,
+        player_type=MatchPlayer.PlayerType.USER,
+    )
+    MatchPlayer.objects.create(
+        match=match,
+        user=opponent,
+        slot=2,
+        player_type=MatchPlayer.PlayerType.USER,
+    )
+
+    client = authenticated_client(user)
+    url = reverse("user-match-history", kwargs={"user_id": user.id})
+
+    response = client.get(url)
+
+    assert response.status_code == 200
+    assert response.data["count"] == 0
+    assert response.data["results"] == []
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "end_reason",
+    [Match.EndReason.SCORE, Match.EndReason.FORFEIT],
+)
+def test_match_history_includes_finished_matches_by_end_reason(
+    players: tuple[User, User],
+    end_reason: str,
+) -> None:
+    user, opponent = players
+
+    match = Match.objects.create(
+        play_mode=Match.PlayMode.ONLINE,
+        game_mode=Match.GameMode.MULTIPLAYER,
+        status=Match.Status.FINISHED,
+        end_reason=end_reason,
+        started_at=timezone.now(),
+        finished_at=timezone.now(),
+    )
+
+    MatchPlayer.objects.create(
+        match=match,
+        user=user,
+        slot=1,
+        player_type=MatchPlayer.PlayerType.USER,
+        score=3 if end_reason == Match.EndReason.FORFEIT else 7,
+        is_winner=True,
+    )
+    MatchPlayer.objects.create(
+        match=match,
+        user=opponent,
+        slot=2,
+        player_type=MatchPlayer.PlayerType.USER,
+        score=6 if end_reason == Match.EndReason.FORFEIT else 3,
+        is_winner=False,
+    )
+
+    client = authenticated_client(user)
+    url = reverse("user-match-history", kwargs={"user_id": user.id})
+
+    response = client.get(url)
+
+    assert response.status_code == 200
+    assert response.data["count"] == 1
+    assert response.data["results"][0]["end_reason"] == end_reason
+    assert response.data["results"][0]["status"] == Match.Status.FINISHED
