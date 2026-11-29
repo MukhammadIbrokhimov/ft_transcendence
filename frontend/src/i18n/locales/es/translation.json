@@ -91,6 +91,11 @@
     "confirmPasswordMinLength": "Confirmar contraseña debe tener al menos 8 caracteres",
     "confirmPasswordMaxLength": "Confirmar contraseña debe tener como máximo 128 caracteres",
     "passwordMismatch": "Las contraseñas no coinciden",
-    "passwordNumeric": "La contraseña no puede consistir únicamente en números"
+    "passwordNumeric": "La contraseña no puede consistir únicamente en números",
+    "genericError": "Algo salió mal. Por favor, inténtalo de nuevo.",
+    "displayNameExists": "Este nombre para mostrar ya está en uso",
+    "usernameExists": "Este nombre de usuario ya está en uso",
+    "emailExists": "Este correo electrónico ya está en uso",
+    "passwordCommon": "La contraseña es demasiado común"
   }
 }

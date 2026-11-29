@@ -89,6 +89,11 @@
     "confirmPasswordMinLength": "يجب أن تكون كلمة المرور المؤكدة على الأقل 8 أحرف",
     "confirmPasswordMaxLength": "يجب ألا تزيد كلمة المرور المؤكدة عن 128 حرفًا",
     "passwordMismatch": "كلمتا المرور غير متطابقتين",
-    "passwordNumeric": "كلمة المرور لا يمكن أن تكون أرقامًا فقط"
+    "passwordNumeric": "كلمة المرور لا يمكن أن تكون أرقامًا فقط",
+    "genericError": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
+    "displayNameExists": "اسم العرض هذا مستخدم بالفعل",
+    "usernameExists": "اسم المستخدم هذا مستخدم بالفعل",
+    "emailExists": "البريد الإلكتروني هذا مستخدم بالفعل",
+    "passwordCommon": "كلمة المرور شائعة جدًا"
   }
 }

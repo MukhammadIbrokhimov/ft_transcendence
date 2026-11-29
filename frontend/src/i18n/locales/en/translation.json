@@ -89,6 +89,11 @@
     "confirmPasswordMinLength": "Confirm Password must be at least 8 characters",
     "confirmPasswordMaxLength": "Confirm Password must be at most 128 characters",
     "passwordMismatch": "Passwords do not match",
-    "passwordNumeric": "Password cannot contain only numbers"
+    "passwordNumeric": "Password cannot contain only numbers",
+    "genericError": "Something went wrong. Please try again.",
+    "displayNameExists": "This display name is already taken",
+    "usernameExists": "This username is already taken",
+    "emailExists": "This email is already taken",
+    "passwordCommon": "Password is too common"
   }
 }
