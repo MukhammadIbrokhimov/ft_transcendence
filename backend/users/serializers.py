@@ -11,7 +11,7 @@ from django.core.files.uploadedfile import UploadedFile
 from rest_framework import serializers
 
 from users.avatars import DEFAULT_AVATAR_URL, check_avatar
-from users.models import User
+from users.models import Match, MatchPlayer, User
 
 
 class UserSerializer(serializers.ModelSerializer[User]):
@@ -106,3 +106,50 @@ class ProfileUpdateSerializer(serializers.ModelSerializer[User]):
         if avatar is not None and old_photo:
             default_storage.delete(old_photo)
         return user
+
+
+class MatchPlayerSerializer(serializers.ModelSerializer[MatchPlayer]):
+    display_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = MatchPlayer
+        fields = [
+            "slot",
+            "player_type",
+            "user",
+            "display_name",
+            "guest_name",
+            "score",
+            "is_winner",
+        ]
+
+    def get_display_name(self, player: MatchPlayer) -> str:
+        if player.player_type == MatchPlayer.PlayerType.AI:
+            return "AI"
+
+        if player.player_type == MatchPlayer.PlayerType.GUEST:
+            return player.guest_name or "Guest"
+
+        if player.user is not None:
+            if not player.user.is_active:
+                return "Anonymous Player"
+            return player.user.display_name
+
+        return "Unknown Player"
+
+
+class MatchHistorySerializer(serializers.ModelSerializer[Match]):
+    players = MatchPlayerSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Match
+        fields = [
+            "id",
+            "play_mode",
+            "game_mode",
+            "status",
+            "end_reason",
+            "started_at",
+            "finished_at",
+            "players",
+        ]
