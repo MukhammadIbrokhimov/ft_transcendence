@@ -1,4 +1,5 @@
 from django.contrib.auth import authenticate, login, logout
+from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework import status
@@ -9,7 +10,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from users.models import Match, User
+from users.models import Match, MatchPlayer, User
 from users.serializers import (
     LoginSerializer,
     MatchHistorySerializer,
@@ -88,7 +89,12 @@ def match_history(request: Request, user_id: int) -> Response:
 
     matches = (
         Match.objects.filter(players__user_id=user_id)
-        .prefetch_related("players")
+        .prefetch_related(
+            Prefetch(
+                "players",
+                queryset=MatchPlayer.objects.select_related("user").order_by("slot"),
+            )
+        )
         .order_by("-started_at", "-id")
     )
 

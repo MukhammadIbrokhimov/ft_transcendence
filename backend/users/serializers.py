@@ -104,9 +104,33 @@ class ProfileUpdateSerializer(serializers.ModelSerializer[User]):
 
 
 class MatchPlayerSerializer(serializers.ModelSerializer[MatchPlayer]):
+    display_name = serializers.SerializerMethodField()
+
     class Meta:
         model = MatchPlayer
-        fields = ["slot", "player_type", "user", "guest_name", "score", "is_winner"]
+        fields = [
+            "slot",
+            "player_type",
+            "user",
+            "display_name",
+            "guest_name",
+            "score",
+            "is_winner",
+        ]
+
+    def get_display_name(self, player: MatchPlayer) -> str:
+        if player.player_type == MatchPlayer.PlayerType.AI:
+            return "AI"
+
+        if player.player_type == MatchPlayer.PlayerType.GUEST:
+            return player.guest_name or "Guest"
+
+        if player.user is not None:
+            if not player.user.is_active:
+                return "Anonymous Player"
+            return player.user.display_name
+
+        return "Unknown Player"
 
 
 class MatchHistorySerializer(serializers.ModelSerializer[Match]):
