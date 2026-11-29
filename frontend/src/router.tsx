@@ -39,7 +39,7 @@ export const routes: RouteObject[] = [
           {
             path: "game",
             element: <GamePage />,
-          }
+          },
         ],
       },
       {

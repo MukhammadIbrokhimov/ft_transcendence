@@ -1,8 +1,7 @@
-
 import { useTranslation } from "react-i18next";
 import type { ChangeEvent } from "react";
 import { Link, useNavigate } from "react-router";
-import { useAuth } from "../../auth/AuthContext";
+import { useAuth } from "../../auth/useAuth";
 
 const Header = () => {
   const { t, i18n } = useTranslation();

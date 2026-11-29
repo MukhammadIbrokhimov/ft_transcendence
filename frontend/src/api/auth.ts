@@ -1,4 +1,3 @@
-
 import { apiRequest } from "./client";
 
 export type User = {

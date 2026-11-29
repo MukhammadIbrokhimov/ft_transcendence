@@ -1,11 +1,10 @@
-
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { signupSchema } from "../validation/authSchemas";
 import type { SignupFormData } from "../validation/authSchemas";
 import FormField from "../components/forms/FormField";
 import { useTranslation } from "react-i18next";
-import { useAuth } from "../auth/AuthContext";
+import { useAuth } from "../auth/useAuth";
 import { useNavigate, Link } from "react-router";
 import { ApiError } from "../api/client";
 
@@ -24,23 +23,23 @@ const SignupPage = () => {
   });
 
   const backendErrorTranslations: Record<string, string> = {
-    "A user with that display name already exists.":
-      "validation.displayNameExists",
+    "A user with that display name already exists.": "validation.displayNameExists",
 
-    "A user with that username already exists.":
-      "validation.usernameExists",
+    "A user with that username already exists.": "validation.usernameExists",
 
-    "A user with that email already exists":
+    "A user with that email already exists": "validation.emailExists",
 
-      "validation.emailExists",
-
-    "This password is too common.":
-      "validation.passwordCommon",
+    "This password is too common.": "validation.passwordCommon",
   };
 
   const onSubmit = async (data: SignupFormData) => {
     try {
-      const { confirmPassword, ...signupData } = data;
+      const signupData = {
+        username: data.username,
+        email: data.email,
+        password: data.password,
+        display_name: data.display_name,
+      };
 
       await signup(signupData);
       navigate("/profile", { replace: true });
@@ -51,11 +50,8 @@ const SignupPage = () => {
         const backendErrors = error.data as Record<string, unknown>;
 
         Object.entries(backendErrors).forEach(([field, value]) => {
-
           const messages = Array.isArray(value)
-            ? value.filter((message): message is string =>
-              typeof message === "string"
-            )
+            ? value.filter((message): message is string => typeof message === "string")
             : typeof value === "string"
               ? [value]
               : [];
@@ -64,21 +60,17 @@ const SignupPage = () => {
             const translationKey = backendErrorTranslations[message];
 
             console.log("Backend field:", field);
-console.log("Backend message:", message);
-console.log("Matched translation:", backendErrorTranslations[message]);
+            console.log("Backend message:", message);
+            console.log("Matched translation:", backendErrorTranslations[message]);
 
-            return translationKey
-              ? t(translationKey)
-              : t("validation.genericError");
+            return translationKey ? t(translationKey) : t("validation.genericError");
           });
 
           const message = translatedMessages.length
             ? translatedMessages.join(" ")
             : t("validation.genericError");
 
-          if (
-            ["username", "email", "password", "display_name"].includes(field)
-          ) {
+          if (["username", "email", "password", "display_name"].includes(field)) {
             setError(field as keyof SignupFormData, {
               type: "server",
               message,
@@ -101,9 +93,7 @@ console.log("Matched translation:", backendErrorTranslations[message]);
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen gap-4 bg-background">
-      <h1 className="text-2xl font-bold text-text">
-        {t("signup.title")}
-      </h1>
+      <h1 className="text-2xl font-bold text-text">{t("signup.title")}</h1>
 
       <form
         noValidate
@@ -151,9 +141,7 @@ console.log("Matched translation:", backendErrorTranslations[message]);
         />
 
         {errors.root?.server && (
-          <p className="text-sm text-red-500">
-            {errors.root.server.message}
-          </p>
+          <p className="text-sm text-red-500">{errors.root.server.message}</p>
         )}
 
         <button

@@ -5,7 +5,7 @@ import type { LoginFormData } from "../validation/authSchemas";
 import FormField from "../components/forms/FormField";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useLocation } from "react-router";
-import { useAuth } from "../auth/AuthContext";
+import { useAuth } from "../auth/useAuth";
 import { ApiError } from "../api/client";
 
 const LoginPage = () => {
@@ -18,11 +18,10 @@ const LoginPage = () => {
 
   const from =
     typeof requestedPath === "string" &&
-      requestedPath.startsWith("/") &&
-      !requestedPath.startsWith("//")
+    requestedPath.startsWith("/") &&
+    !requestedPath.startsWith("//")
       ? requestedPath
       : "/";
-
 
   const {
     register,
@@ -37,8 +36,7 @@ const LoginPage = () => {
     try {
       await login(data);
 
-      const redirectPath =
-        from === "/login" || from === "/signup" ? "/" : from;
+      const redirectPath = from === "/login" || from === "/signup" ? "/" : from;
 
       navigate(redirectPath, { replace: true });
     } catch (error) {
