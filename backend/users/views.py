@@ -1,5 +1,5 @@
 from django.contrib.auth import authenticate, login, logout
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404
 from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework import status
@@ -10,11 +10,13 @@ from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from users.models import Match, MatchPlayer, User
+from users.friends import ordered_pair
+from users.models import Friendship, Match, MatchPlayer, User
 from users.serializers import (
     LoginSerializer,
     MatchHistorySerializer,
     ProfileUpdateSerializer,
+    PublicUserSerializer,
     SignupSerializer,
     UserSerializer,
 )
@@ -105,3 +107,35 @@ def match_history(request: Request, user_id: int) -> Response:
     serializer = MatchHistorySerializer(page, many=True)
 
     return paginator.get_paginated_response(serializer.data)
+
+
+@api_view(["POST", "DELETE"])
+def friend_view(request: Request, user_id: int) -> Response:
+    assert isinstance(request.user, User)
+    other = get_object_or_404(User, pk=user_id)
+    if other == request.user:
+        return Response(
+            {"detail": "You can't be friends with yourself."}, status=status.HTTP_400_BAD_REQUEST
+        )
+    user_1, user_2 = ordered_pair(request.user, other)
+
+    if request.method == "DELETE":
+        Friendship.objects.filter(user_1=user_1, user_2=user_2).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    _, created = Friendship.objects.get_or_create(user_1=user_1, user_2=user_2)
+    return Response(
+        PublicUserSerializer(other).data,
+        status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+    )
+
+
+@api_view(["GET"])
+def friend_list_view(request: Request) -> Response:
+    assert isinstance(request.user, User)
+    me = request.user
+    friendships = Friendship.objects.filter(Q(user_1=me) | Q(user_2=me)).select_related(
+        "user_1", "user_2"
+    )
+    friends = [f.user_2 if f.user_1_id == me.pk else f.user_1 for f in friendships]
+    return Response(PublicUserSerializer(friends, many=True).data)
