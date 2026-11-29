@@ -2,11 +2,16 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { AuthProvider } from "../../auth/AuthContext";
 import i18n from "../../i18n";
 import { routes } from "../../router";
 
 const renderAt = (path: string) =>
-  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />);
+  render(
+    <AuthProvider>
+      <RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />
+    </AuthProvider>,
+  );
 
 describe("MainLayout", () => {
   afterEach(async () => {
