@@ -11,7 +11,7 @@ import { ApiError } from "../api/client";
 
 const SignupPage = () => {
   const { t } = useTranslation();
-  const { signup } = useAuth();
+  const { signup, isSigningUp } = useAuth();
   const navigate = useNavigate();
 
   const {
@@ -30,7 +30,8 @@ const SignupPage = () => {
     "A user with that username already exists.":
       "validation.usernameExists",
 
-    "A user with that email already exists.":
+    "A user with that email already exists":
+
       "validation.emailExists",
 
     "This password is too common.":
@@ -50,16 +51,21 @@ const SignupPage = () => {
         const backendErrors = error.data as Record<string, unknown>;
 
         Object.entries(backendErrors).forEach(([field, value]) => {
+
           const messages = Array.isArray(value)
             ? value.filter((message): message is string =>
-                typeof message === "string"
-              )
+              typeof message === "string"
+            )
             : typeof value === "string"
               ? [value]
               : [];
 
           const translatedMessages = messages.map((message) => {
             const translationKey = backendErrorTranslations[message];
+
+            console.log("Backend field:", field);
+console.log("Backend message:", message);
+console.log("Matched translation:", backendErrorTranslations[message]);
 
             return translationKey
               ? t(translationKey)
@@ -152,9 +158,10 @@ const SignupPage = () => {
 
         <button
           type="submit"
-          className="w-full bg-primary text-background py-2 px-4 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+          disabled={isSigningUp}
+          className="w-full bg-primary text-background py-2 px-4 rounded-md focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {t("signup.signup")}
+          {isSigningUp ? t("common.loading") : t("signup.signup")}
         </button>
 
         <p className="text-sm text-text-muted">

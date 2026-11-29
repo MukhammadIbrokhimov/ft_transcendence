@@ -1,3 +1,4 @@
+
 import {
   createContext,
   useContext,
@@ -19,6 +20,9 @@ import {
 type AuthContextValue = {
   user: User | null;
   isLoading: boolean;
+  isLoggingIn: boolean;
+  isSigningUp: boolean;
+  isLoggingOut: boolean;
   login: (data: LoginData) => Promise<void>;
   signup: (data: SignupData) => Promise<void>;
   logout: () => Promise<void>;
@@ -33,8 +37,11 @@ type AuthProviderProps = {
 export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [isSigningUp, setIsSigningUp] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  // later: distinguish between an expired/unauthenticated session (401) and actual server errors (500)
+  // Check whether an existing session is authenticated.
   useEffect(() => {
     getCurrentUser()
       .then(setUser)
@@ -43,23 +50,50 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, []);
 
   async function login(data: LoginData) {
-    const authenticatedUser = await loginRequest(data);
-    setUser(authenticatedUser);
+    setIsLoggingIn(true);
+
+    try {
+      const authenticatedUser = await loginRequest(data);
+      setUser(authenticatedUser);
+    } finally {
+      setIsLoggingIn(false);
+    }
   }
 
   async function signup(data: SignupData) {
-    const authenticatedUser = await signupRequest(data);
-    setUser(authenticatedUser);
+    setIsSigningUp(true);
+
+    try {
+      const authenticatedUser = await signupRequest(data);
+      setUser(authenticatedUser);
+    } finally {
+      setIsSigningUp(false);
+    }
   }
 
   async function logout() {
-    await logoutRequest();
-    setUser(null);
+    setIsLoggingOut(true);
+
+    try {
+      await logoutRequest();
+      setUser(null);
+    } finally {
+      setIsLoggingOut(false);
+    }
   }
 
   return (
     <AuthContext.Provider
-      value={{ user, isLoading, login, signup, logout }}
+      value={{
+        user,
+        isLoading,
+        isLoggingIn,
+        isSigningUp,
+        isLoggingOut,
+        login,
+        signup,
+        logout,
+      }}
     >
       {children}
     </AuthContext.Provider>

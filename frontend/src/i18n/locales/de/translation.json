@@ -3,7 +3,8 @@
     "home": "Startseite",
     "title": "Transcendence App",
     "login": "Einloggen",
-    "language": "Sprache"
+    "language": "Sprache",
+    "logout": "Ausloggen"
   },
   "footer": {
     "copyright": "© 2026 Pong. Alle Rechte vorbehalten.",
@@ -95,6 +96,10 @@
     "displayNameExists": "Dieser Anzeigename ist bereits vergeben",
     "usernameExists": "Dieser Benutzername ist bereits vergeben",
     "emailExists": "Diese E-Mail-Adresse ist bereits vergeben",
-    "passwordCommon": "Passwort ist zu häufig"
+    "passwordCommon": "Passwort ist zu häufig",
+    "invalidCredentials": "Ungültige E-Mail oder Passwort."
+  },
+  "common": {
+    "loading": "Wird geladen..."
   }
 }
