@@ -122,8 +122,6 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
                 winner = state["winner"]
                 reason = "win"
 
-            self.room.engine.game_over = True
-
             if reason == "win":
                 await database_sync_to_async(finish_match)(
                     self.room.match_id,
@@ -140,6 +138,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
                     winner_slot=1 if winner == "left" else 2,
                 )
 
+            self.room.engine.game_over = True
             self.room.finished = True
             self.room.connections.clear()
 
