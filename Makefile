@@ -72,8 +72,4 @@ api-types:
 	@rm frontend/src/api/openapi.json
 
 api-types-check: api-types
-	@git cat-file -e HEAD:frontend/src/api/schema.d.ts || \
-		{ echo "Error: generated API types are not committed."; exit 1; }
-	@git show HEAD:frontend/src/api/schema.d.ts | \
-		cmp - frontend/src/api/schema.d.ts || \
-		{ echo "Error: API types are stale. Run make api-types and commit schema.d.ts."; exit 1; }
+	@git diff --exit-code HEAD -- frontend/src/api/schema.d.ts
