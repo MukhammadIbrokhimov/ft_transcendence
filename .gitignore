@@ -11,4 +11,3 @@ coverage/
 .DS_Store
 infra/nginx/certs/
 backend/media/
-frontend/.pnpm-store/
