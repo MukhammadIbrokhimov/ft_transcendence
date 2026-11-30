@@ -102,5 +102,8 @@
   },
   "common": {
     "loading": "Cargando..."
+  },
+  "auth": {
+    "checkingAuthentication": "Verificando autenticación..."
   }
 }

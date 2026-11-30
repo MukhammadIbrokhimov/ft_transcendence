@@ -101,5 +101,8 @@
   },
   "common": {
     "loading": "در حال بارگذاری..."
+  },
+  "auth": {
+    "checkingAuthentication": "در حال راستی‌آزمایی..."
   }
 }

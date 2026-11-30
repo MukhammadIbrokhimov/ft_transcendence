@@ -1,4 +1,4 @@
-import { AuthContext } from "./authContext";
+import { AuthContext } from "./authContextValue";
 
 import { useEffect, useState, type ReactNode } from "react";
 

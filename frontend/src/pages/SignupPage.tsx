@@ -44,8 +44,6 @@ const SignupPage = () => {
       await signup(signupData);
       navigate("/profile", { replace: true });
     } catch (error) {
-      console.error("Signup failed:", error);
-
       if (error instanceof ApiError && error.data) {
         const backendErrors = error.data as Record<string, unknown>;
 
@@ -58,10 +56,6 @@ const SignupPage = () => {
 
           const translatedMessages = messages.map((message) => {
             const translationKey = backendErrorTranslations[message];
-
-            console.log("Backend field:", field);
-            console.log("Backend message:", message);
-            console.log("Matched translation:", backendErrorTranslations[message]);
 
             return translationKey ? t(translationKey) : t("validation.genericError");
           });

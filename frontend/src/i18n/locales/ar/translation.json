@@ -100,5 +100,8 @@
   },
   "common": {
     "loading": "جارٍ التحميل..."
+  },
+  "auth": {
+    "checkingAuthentication": "جارٍ التحقق من المصادقة..."
   }
 }
