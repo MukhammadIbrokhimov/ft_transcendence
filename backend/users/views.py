@@ -32,9 +32,12 @@ def enforce_csrf(request: Request) -> None:
     SessionAuthentication().enforce_csrf(request)
 
 
-@extend_schema(responses={200: UserSerializer})
+@extend_schema(responses={200: UserSerializer, 204: None})
 @api_view(["GET"])
+@permission_classes([AllowAny])
 def me(request: Request) -> Response:
+    if not request.user.is_authenticated:
+        return Response(status=status.HTTP_204_NO_CONTENT)
     assert isinstance(request.user, User)
     return Response(UserSerializer(request.user).data)
 
