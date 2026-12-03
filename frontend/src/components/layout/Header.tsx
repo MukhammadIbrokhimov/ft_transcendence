@@ -15,9 +15,10 @@ const Header = () => {
   const handleLogout = async () => {
     try {
       await logout();
+    } catch {
+      // The local session state is cleared by AuthContext.
+    } finally {
       navigate("/login", { replace: true });
-    } catch (error) {
-      console.error("Logout failed:", error);
     }
   };
 

@@ -40,8 +40,6 @@ const LoginPage = () => {
 
       navigate(redirectPath, { replace: true });
     } catch (error) {
-      console.error("Login failed:", error);
-
       if (error instanceof ApiError) {
         if (error.status === 400 || error.status === 401) {
           setError("root.server", {

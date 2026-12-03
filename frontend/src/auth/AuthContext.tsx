@@ -27,7 +27,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
   useEffect(() => {
     getCurrentUser()
       .then(setUser)
-      .catch(() => setUser(null))
+      .catch(() => {
+        // Preserve the current user state on unexpected errors.
+      })
       .finally(() => setIsLoading(false));
   }, []);
 
@@ -58,8 +60,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
     try {
       await logoutRequest();
-      setUser(null);
     } finally {
+      setUser(null);
       setIsLoggingOut(false);
     }
   }

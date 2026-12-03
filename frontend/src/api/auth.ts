@@ -40,6 +40,7 @@ export function logout(): Promise<void> {
   });
 }
 
-export function getCurrentUser(): Promise<User> {
-  return apiRequest<User>("/auth/me");
+export async function getCurrentUser(): Promise<User | null> {
+  const user = await apiRequest<User | undefined>("/auth/me");
+  return user ?? null;
 }
