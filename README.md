@@ -43,7 +43,8 @@ Open <https://localhost:8443> and click through the self-signed cert warning. `h
 | `make down` | stop everything, keep the database |
 | `make clean` | stop everything and delete volumes (database, cert) |
 | `make re` | `make clean` then `make up` |
-
+| `make api-types` | Generate frontend TypeScript types from the backend OpenAPI schema (requires the backend container running) |
+| `make api-types-check` | Regenerate types and check that they match the committed version |
 ## Resources
 
 **AI usage:** _TODO (SCRUM-81): which AI tools were used, for which tasks and parts of the project._

@@ -2,7 +2,7 @@ COMPOSE    := docker compose
 HTTPS_PORT ?= $(or $(shell sed -n 's/^HTTPS_PORT=//p' .env 2>/dev/null),8443)
 UV_IMAGE   := ghcr.io/astral-sh/uv:0.13.7-python3.13-trixie-slim
 
-.PHONY: all up down logs ps clean re test test-backend test-frontend lint lint-backend lint-frontend smoke seed
+.PHONY: all up down logs ps clean re test test-backend test-frontend lint lint-backend lint-frontend smoke seed api-types api-types-check
 
 all: up
 
@@ -58,3 +58,13 @@ smoke:
 
 seed:
 	docker compose exec backend python manage.py seed
+
+api-types:
+	@mkdir -p frontend/src/api
+	$(COMPOSE) exec -T backend python manage.py spectacular --fail-on-warn --format openapi-json --file /tmp/openapi.json
+	$(COMPOSE) cp backend:/tmp/openapi.json frontend/src/api/openapi.json
+	cd frontend && pnpm exec openapi-typescript src/api/openapi.json -o src/api/schema.d.ts
+	@rm frontend/src/api/openapi.json
+
+api-types-check: api-types
+	@git diff --exit-code HEAD -- frontend/src/api/schema.d.ts

@@ -23,6 +23,7 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
       infra: ${{ steps.filter.outputs.infra }}
+      api_types: ${{ steps.filter.outputs.api_types }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
@@ -42,6 +43,13 @@ jobs:
               - 'docker-compose.yml'
               - 'Makefile'
               - '**/Dockerfile'
+              - '.env.example'
+              - '.github/workflows/**'
+            api_types:
+              - 'backend/**'
+              - 'frontend/**'
+              - 'Makefile'
+              - 'docker-compose.yml'
               - '.env.example'
               - '.github/workflows/**'
 
@@ -104,6 +112,45 @@ jobs:
       - run: pnpm test --run
       - run: pnpm build
 
+  api-types:
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.api_types == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Prepare environment
+        run: make .env
+
+      - name: Start backend
+        run: docker compose up -d --build --wait backend
+
+      - name: Check generated API types
+        run: make api-types-check
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Cleanup
+        if: always()
+        run: docker compose down -v --remove-orphans
+
   compose:
     needs: changes
     if: github.event_name == 'push' || needs.changes.outputs.infra == 'true'
@@ -118,7 +165,7 @@ jobs:
         run: docker compose down -v --remove-orphans
 
   ci-ok:
-    needs: [changes, backend, frontend, compose]
+    needs: [changes, backend, frontend, api-types, compose]
     if: always()
     runs-on: ubuntu-latest
     steps:
