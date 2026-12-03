@@ -148,6 +148,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/users/{user_id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Return a user's online match statistics. */
+        get: operations["users_stats_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/me": {
         parameters: {
             query?: never;
@@ -237,6 +254,16 @@ export interface components {
          * @enum {string}
          */
         PlayModeEnum: "local" | "online";
+        PlayerStats: {
+            readonly wins: number;
+            readonly losses: number;
+            /**
+             * Format: double
+             * @description Percent, 0-100
+             */
+            readonly win_rate: number;
+            readonly rank: number | null;
+        };
         /**
          * @description * `user` - User
          *     * `guest` - Guest
@@ -511,6 +538,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedMatchHistory"];
+                };
+            };
+        };
+    };
+    users_stats_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerStats"];
                 };
             };
         };

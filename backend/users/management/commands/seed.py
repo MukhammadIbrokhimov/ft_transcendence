@@ -3,13 +3,14 @@ from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 
 from users.models import (
     FriendRequest,
     Friendship,
     Match,
     MatchPlayer,
+    PlayerStats,
     User,
 )
 
@@ -55,6 +56,7 @@ class Command(BaseCommand):
             self._create_friend_requests(users)
             self._create_local_matches(users)
             self._create_online_matches(users)
+            self._sync_player_stats()
 
         self.stdout.write(self.style.SUCCESS("Seeding complete."))
 
@@ -295,3 +297,26 @@ class Command(BaseCommand):
         )
 
         self.stdout.write("  ensured 3 finished + 1 in-progress online matches")
+
+    def _sync_player_stats(self) -> None:
+        stats = (
+            MatchPlayer.objects.filter(
+                match__status=Match.Status.FINISHED,
+                match__play_mode=Match.PlayMode.ONLINE,
+                user_id__isnull=False,
+            )
+            .values("user_id")
+            .annotate(
+                wins=Count("id", filter=Q(is_winner=True)),
+                losses=Count("id", filter=Q(is_winner=False)),
+            )
+        )
+
+        for row in stats:
+            PlayerStats.objects.update_or_create(
+                user_id=row["user_id"],
+                defaults={
+                    "wins": row["wins"],
+                    "losses": row["losses"],
+                },
+            )

@@ -1,9 +1,10 @@
 from dataclasses import dataclass
 
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
-from users.models import Match, MatchPlayer, User
+from users.models import Match, MatchPlayer, PlayerStats, User
 
 
 @dataclass(frozen=True)
@@ -125,7 +126,7 @@ def finish_match(
     end_reason: str,
     winner_slot: int | None = None,
 ) -> Match:
-    """Finish a match and save scores, winner, and end reason."""
+    """Finish a match, save scores, winner, end reason and update statistics."""
 
     if score1 < 0 or score2 < 0:
         raise ValueError("Scores cannot be negative")
@@ -175,5 +176,20 @@ def finish_match(
     match.end_reason = end_reason
 
     match.save(update_fields=["status", "finished_at", "end_reason"])
+
+    # Update stats only for online multiplayer registered users.
+    if match.play_mode == Match.PlayMode.ONLINE:
+        registered_user_ids = sorted(
+            player.user_id for player in players if player.user_id is not None
+        )
+
+        for user_id in registered_user_ids:
+            stats, _ = PlayerStats.objects.get_or_create(user_id=user_id)
+
+            winner = next(player for player in players if player.user_id == user_id)
+
+            field = "wins" if winner.is_winner else "losses"
+
+            PlayerStats.objects.filter(pk=stats.pk).update(**{field: F(field) + 1})
 
     return match
