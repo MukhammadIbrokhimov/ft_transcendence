@@ -12,6 +12,11 @@ def test_proxied_request_builds_https_urls() -> None:
     assert request.build_absolute_uri() == "https://localhost:8443/api/auth/github/callback"
 
 
+def test_request_without_forwarded_proto_is_not_secure() -> None:
+    request = RequestFactory().get("/api/auth/github/callback", HTTP_HOST="localhost:8443")
+    assert not request.is_secure()
+
+
 def test_login_sets_secure_cookies(client: Client, db: None) -> None:
     User.objects.create_user(
         username="ana", email="ana@b.com", password="Str0ng-pass!", display_name="Ana"
@@ -24,4 +29,5 @@ def test_login_sets_secure_cookies(client: Client, db: None) -> None:
     )
     assert r.status_code == 200
     assert r.cookies["sessionid"]["secure"]
+    assert r.cookies["sessionid"]["httponly"]
     assert client.cookies["csrftoken"]["secure"]

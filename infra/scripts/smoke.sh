@@ -40,7 +40,7 @@ https_only() {
 
     curl -skI --max-time 5 "$base/" | grep -qi '^strict-transport-security:' || fail "no HSTS header"
 
-    # Anonymous sockets are closed by GameConsumer, so 403 proves wss reached Channels.
+    # Channels rejects an anonymous socket with 403; nginx alone would give 404 or 502.
     ws=$(curl -sk --http1.1 --max-time 5 -o /dev/null -w '%{http_code}' \
         -H "Origin: $base" -H "Connection: Upgrade" -H "Upgrade: websocket" \
         -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" \
