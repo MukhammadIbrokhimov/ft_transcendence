@@ -190,7 +190,7 @@ export interface components {
             status: string;
             db: string;
         };
-        Login: {
+        LoginRequest: {
             /** Format: email */
             email: string;
             password: string;
@@ -226,10 +226,10 @@ export interface components {
             previous: string | null;
             results: components["schemas"]["MatchHistory"][];
         };
-        PatchedProfileUpdate: {
+        PatchedProfileUpdateRequest: {
             display_name?: string;
-            /** Format: uri */
-            avatar?: string | null;
+            /** Format: binary */
+            avatar?: string;
         };
         /**
          * @description * `local` - Local
@@ -251,7 +251,7 @@ export interface components {
             display_name: string;
             readonly avatar: string;
         };
-        Signup: {
+        SignupRequest: {
             /** @description Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only. */
             username: string;
             /** Format: email */
@@ -312,9 +312,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Login"];
-                "application/x-www-form-urlencoded": components["schemas"]["Login"];
-                "multipart/form-data": components["schemas"]["Login"];
+                "application/json": components["schemas"]["LoginRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["LoginRequest"];
+                "multipart/form-data": components["schemas"]["LoginRequest"];
             };
         };
         responses: {
@@ -374,9 +374,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Signup"];
-                "application/x-www-form-urlencoded": components["schemas"]["Signup"];
-                "multipart/form-data": components["schemas"]["Signup"];
+                "application/json": components["schemas"]["SignupRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SignupRequest"];
+                "multipart/form-data": components["schemas"]["SignupRequest"];
             };
         };
         responses: {
@@ -517,9 +517,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PatchedProfileUpdate"];
-                "application/x-www-form-urlencoded": components["schemas"]["PatchedProfileUpdate"];
-                "multipart/form-data": components["schemas"]["PatchedProfileUpdate"];
+                "application/json": components["schemas"]["PatchedProfileUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedProfileUpdateRequest"];
+                "multipart/form-data": components["schemas"]["PatchedProfileUpdateRequest"];
             };
         };
         responses: {

@@ -103,6 +103,7 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "REST API for the multiplayer Pong application.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
 }
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

@@ -61,7 +61,7 @@ seed:
 
 api-types:
 	@mkdir -p frontend/src/api
-	$(COMPOSE) exec -T backend python manage.py spectacular --format openapi-json --file /tmp/openapi.json
+	$(COMPOSE) exec -T backend python manage.py spectacular --fail-on-warn --format openapi-json --file /tmp/openapi.json
 	$(COMPOSE) cp backend:/tmp/openapi.json frontend/src/api/openapi.json
 	cd frontend && pnpm exec openapi-typescript src/api/openapi.json -o src/api/schema.d.ts
 	@rm frontend/src/api/openapi.json
