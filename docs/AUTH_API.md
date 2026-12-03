@@ -9,7 +9,7 @@ Session-based auth (Django sessions + DRF). Base path: `/api/auth/`. All bodies 
 | POST | `/api/auth/signup` | no | 201 + user, logs the new user in |
 | POST | `/api/auth/login` | no | 200 + user, logs the user in |
 | POST | `/api/auth/logout` | yes | 204, ends the session |
-| GET | `/api/auth/me` | yes | 200 + user |
+| GET | `/api/auth/me` | no | 200 + user or 204 (no body) if not logged in |
 
 "User" in responses is always:
 
@@ -27,7 +27,7 @@ The password is never returned.
 - Signup and login set a `sessionid` cookie. The browser sends it on every later request, so
   the frontend never stores a token itself.
 - On page load, call `GET /api/auth/me`: 200 means someone is logged in (keep the user in state),
-  403 means nobody is.
+  204 means no one is logged in.
 - `fetch` must send cookies: use `credentials: "include"` (or `"same-origin"` behind the proxy).
 
 ## CSRF (needed for every POST)
@@ -95,7 +95,7 @@ No body. Needs the `X-CSRFToken` header.
 ### `GET /api/auth/me`
 
 - 200: the logged-in user.
-- 403: not logged in.
+- 204: not logged in (no body).
 
 ## Profile
 
