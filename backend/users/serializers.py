@@ -153,3 +153,10 @@ class MatchHistorySerializer(serializers.ModelSerializer[Match]):
             "finished_at",
             "players",
         ]
+
+
+class PlayerStatsSerializer(serializers.Serializer[Any]):
+    wins = serializers.IntegerField(read_only=True)
+    losses = serializers.IntegerField(read_only=True)
+    win_rate = serializers.FloatField(read_only=True)
+    rank = serializers.IntegerField(read_only=True, allow_null=True)

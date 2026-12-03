@@ -511,3 +511,6 @@ class PlayerStats(models.Model):
     )
     wins = models.PositiveIntegerField(default=0)
     losses = models.PositiveIntegerField(default=0)
+
+    def __str__(self) -> str:
+        return f"Stats for user {self.user_id}"
