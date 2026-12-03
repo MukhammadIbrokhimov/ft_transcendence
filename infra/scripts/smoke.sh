@@ -1,7 +1,8 @@
 #!/bin/sh
 set -u
 
-base="https://localhost:${HTTPS_PORT:-8443}"
+port="${HTTPS_PORT:-8443}"
+base="https://localhost:$port"
 timeout="${SMOKE_TIMEOUT:-90}"
 deadline=$(( $(date +%s) + timeout ))
 
@@ -23,9 +24,34 @@ root_ok() {
     esac
 }
 
+fail() {
+    echo "smoke: FAIL $1" >&2
+    exit 1
+}
+
+# SCRUM-23: the TLS port on the proxy is the only way in.
+https_only() {
+    published=$(docker compose ps --format '{{.Service}} {{.Ports}}' | grep -- '->') || fail "no published ports"
+    echo "$published" | grep -qv '^proxy ' && fail "a service other than proxy publishes a port: $published"
+    echo "$published" | tr ',' '\n' | grep -- '->' | grep -qv -- '->443/tcp' && fail "proxy publishes more than 443: $published"
+
+    redirect=$(curl -s --max-time 5 -o /dev/null -w '%{http_code} %{redirect_url}' "http://localhost:$port/api/health")
+    [ "$redirect" = "301 $base/api/health" ] || fail "plain http on $port: expected 301 to https, got '$redirect'"
+
+    curl -skI --max-time 5 "$base/" | grep -qi '^strict-transport-security:' || fail "no HSTS header"
+
+    # Channels rejects an anonymous socket with 403; nginx alone would give 404 or 502.
+    ws=$(curl -sk --http1.1 --max-time 5 -o /dev/null -w '%{http_code}' \
+        -H "Origin: $base" -H "Connection: Upgrade" -H "Upgrade: websocket" \
+        -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" \
+        "$base/ws/game/")
+    [ "$ws" = "403" ] || fail "wss $base/ws/game/: expected 403 from Channels, got $ws"
+}
+
 while :; do
     if health_ok && root_ok; then
-        echo "smoke: OK ($base/api/health db ok, $base/ serves the SPA)"
+        https_only
+        echo "smoke: OK ($base/api/health db ok, $base/ serves the SPA, only TLS port $port is exposed)"
         exit 0
     fi
     if [ "$(date +%s)" -ge "$deadline" ]; then
