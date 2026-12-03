@@ -2,6 +2,7 @@ import pytest
 from django.test import Client
 
 from users.models import Match, PlayerStats, User
+from users.ranking import get_player_rank, ranked_player_stats
 from users.services import create_match, finish_match
 
 
@@ -400,3 +401,41 @@ def test_stats_api_requires_authentication(
     response = client.get(f"/api/users/{player1.pk}/stats")
 
     assert response.status_code == 403
+
+
+@pytest.mark.django_db
+def test_profile_rank_matches_leaderboard_order() -> None:
+    players = [
+        User.objects.create_user(
+            username=f"rank_player_{i}",
+            email=f"rank_player_{i}@example.com",
+            display_name=f"Rank Player {i}",
+            password="TestPassword123!",
+        )
+        for i in range(5)
+    ]
+
+    results = [
+        (5, 2),
+        (3, 1),
+        (3, 1),
+        (3, 4),
+        (0, 0),
+    ]
+
+    for user, (wins, losses) in zip(players, results, strict=True):
+        PlayerStats.objects.create(user=user, wins=wins, losses=losses)
+
+    leaderboard = list(ranked_player_stats())
+
+    assert [stats.user_id for stats in leaderboard] == [
+        players[0].id,
+        players[1].id,
+        players[2].id,
+        players[3].id,
+    ]
+
+    for position, stats in enumerate(leaderboard, start=1):
+        assert get_player_rank(stats.user_id, stats.wins, stats.losses) == position
+
+    assert get_player_rank(players[4].id, 0, 0) is None

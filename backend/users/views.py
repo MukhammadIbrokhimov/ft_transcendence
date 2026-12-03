@@ -18,6 +18,7 @@ from rest_framework.response import Response
 
 from users.friends import ordered_pair
 from users.models import Friendship, Match, MatchPlayer, PlayerStats, User
+from users.ranking import get_player_rank
 from users.serializers import (
     LoginSerializer,
     MatchHistorySerializer,
@@ -202,19 +203,7 @@ def user_stats(request: Request, user_id: int) -> Response:
 
     total = wins + losses
     win_rate = round(wins / total * 100, 2) if total else 0.0
-
-    rank = None
-    if total:
-        rank = (
-            PlayerStats.objects.exclude(wins=0, losses=0)
-            .filter(
-                Q(wins__gt=wins)
-                | Q(wins=wins, losses__lt=losses)
-                | Q(wins=wins, losses=losses, user_id__lt=user_id)
-            )
-            .count()
-            + 1
-        )
+    rank = get_player_rank(user_id, wins, losses)
 
     data = {
         "wins": wins,

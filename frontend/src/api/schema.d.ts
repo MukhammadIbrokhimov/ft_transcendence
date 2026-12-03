@@ -257,7 +257,10 @@ export interface components {
         PlayerStats: {
             readonly wins: number;
             readonly losses: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Percent, 0-100
+             */
             readonly win_rate: number;
             readonly rank: number | null;
         };
