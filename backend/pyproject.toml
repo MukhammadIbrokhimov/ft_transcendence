@@ -49,6 +49,7 @@ testpaths = ["tests"]
 
 [dependency-groups]
 dev = [
+    "daphne>=4.2.3",
     "django-stubs>=6.1.2",
     "djangorestframework-stubs>=3.18.2",
     "mypy>=2.4.1",
