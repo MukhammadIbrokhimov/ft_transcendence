@@ -75,6 +75,7 @@ _TODO (SCRUM-26): meeting cadence, tools and how work was split._
 - Backend: Python 3.13, Django 5.2 LTS, Django REST Framework, Channels on uvicorn
 - Database: PostgreSQL 17 via the Django ORM, Redis 7 for Channels
 - Infra: Docker Compose, nginx TLS proxy on `https://localhost:8443`
+- HTTPS only: the proxy's TLS port (`HTTPS_PORT`) is the only published port. The API, WebSockets (`wss://`) and the OAuth callback all go through it, plain `http://` on that port redirects to `https://`, and session and CSRF cookies are `Secure`. `make smoke` checks this.
 
 _TODO (SCRUM-26): justification of each major choice._
 
