@@ -496,3 +496,18 @@ class TournamentParticipant(models.Model):
 
     def __str__(self) -> str:
         return f"Tournament {self.tournament_id} - User {self.user_id}"
+
+
+# ==================== PlayerStats Model ====================
+
+
+class PlayerStats(models.Model):
+    """Track wins and losses for a registered player."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="stats",
+    )
+    wins = models.PositiveIntegerField(default=0)
+    losses = models.PositiveIntegerField(default=0)
