@@ -17,10 +17,12 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from users.friends import ordered_pair
-from users.models import Friendship, Match, MatchPlayer, User
+from users.models import Friendship, Match, MatchPlayer, PlayerStats, User
+from users.ranking import get_player_rank
 from users.serializers import (
     LoginSerializer,
     MatchHistorySerializer,
+    PlayerStatsSerializer,
     ProfileUpdateSerializer,
     PublicUserSerializer,
     SignupSerializer,
@@ -32,9 +34,12 @@ def enforce_csrf(request: Request) -> None:
     SessionAuthentication().enforce_csrf(request)
 
 
-@extend_schema(responses={200: UserSerializer})
+@extend_schema(responses={200: UserSerializer, 204: None})
 @api_view(["GET"])
+@permission_classes([AllowAny])
 def me(request: Request) -> Response:
+    if not request.user.is_authenticated:
+        return Response(status=status.HTTP_204_NO_CONTENT)
     assert isinstance(request.user, User)
     return Response(UserSerializer(request.user).data)
 
@@ -186,3 +191,28 @@ def friend_list_view(request: Request) -> Response:
     )
     friends = [f.user_2 if f.user_1_id == me.pk else f.user_1 for f in friendships]
     return Response(PublicUserSerializer(friends, many=True).data)
+
+
+@extend_schema(responses={200: PlayerStatsSerializer})
+@api_view(["GET"])
+def user_stats(request: Request, user_id: int) -> Response:
+    """Return a user's online match statistics."""
+    get_object_or_404(User, pk=user_id)
+
+    stats = PlayerStats.objects.filter(user_id=user_id).first()
+
+    wins = stats.wins if stats else 0
+    losses = stats.losses if stats else 0
+
+    total = wins + losses
+    win_rate = round(wins / total * 100, 2) if total else 0.0
+    rank = get_player_rank(user_id, wins, losses)
+
+    data = {
+        "wins": wins,
+        "losses": losses,
+        "win_rate": win_rate,
+        "rank": rank,
+    }
+
+    return Response(PlayerStatsSerializer(data).data)

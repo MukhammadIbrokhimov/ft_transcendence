@@ -10,8 +10,10 @@ def make_user() -> User:
     )
 
 
-def test_me_requires_login(client: Client, db: None) -> None:
-    assert client.get("/api/auth/me").status_code == 403
+def test_me_anonymous_is_204_with_empty_body(client: Client, db: None) -> None:
+    r = client.get("/api/auth/me")
+    assert r.status_code == 204
+    assert r.content == b""
 
 
 def test_me_returns_user(client: Client, db: None) -> None:
@@ -80,7 +82,7 @@ def test_login_wrong_password(client: Client, db: None) -> None:
         content_type="application/json",
     )
     assert r.status_code == 400
-    assert client.get("/api/auth/me").status_code == 403
+    assert client.get("/api/auth/me").status_code == 204
 
 
 def test_login_unknown_email(client: Client, db: None) -> None:
@@ -98,7 +100,7 @@ def test_logout_ends_session(client: Client, db: None) -> None:
     client.force_login(make_user())
     r = client.post("/api/auth/logout")
     assert r.status_code == 204
-    assert client.get("/api/auth/me").status_code == 403
+    assert client.get("/api/auth/me").status_code == 204
 
 
 def test_logout_requires_login(client: Client, db: None) -> None:
