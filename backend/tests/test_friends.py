@@ -3,6 +3,7 @@ from typing import Any
 import pytest
 from django.test import Client
 
+from notifications.presence import tab_closed, tab_opened
 from users.models import Friendship, User
 
 
@@ -120,3 +121,14 @@ def test_adding_notifies_the_friend_once(
     assert user_id == bob.pk
     assert kind == "friend_added"
     assert data["from"]["username"] == "ana"
+
+
+def test_list_shows_who_is_online(ana_client: Client, ana: User, bob: User) -> None:
+    ana_client.post(f"/api/friends/{bob.pk}")
+    assert ana_client.get("/api/friends").json()[0]["online"] is False
+
+    tab_opened(bob.pk)
+    assert ana_client.get("/api/friends").json()[0]["online"] is True
+
+    tab_closed(bob.pk)
+    assert ana_client.get("/api/friends").json()[0]["online"] is False

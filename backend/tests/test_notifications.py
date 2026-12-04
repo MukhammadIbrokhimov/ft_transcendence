@@ -10,7 +10,9 @@ from django.test import override_settings
 
 from notifications.consumer import NotificationConsumer
 from notifications.service import anotify_user, notify_user
-from users.models import User
+from users.models import Friendship, User
+
+pytestmark = pytest.mark.django_db(transaction=True)
 
 
 @pytest.fixture(autouse=True)
@@ -130,6 +132,39 @@ def test_dates_in_data_arrive_as_text() -> None:
     asyncio.run(run())
 
 
+def make_friends() -> tuple[User, User]:
+    a = User.objects.create_user(
+        username="ana", email="ana@x.com", password="x", display_name="Ana"
+    )
+    b = User.objects.create_user(
+        username="bob", email="bob@x.com", password="x", display_name="Bob"
+    )
+    Friendship.objects.create(user_1=a, user_2=b)
+    return a, b
+
+
+def test_friend_sees_online_and_offline() -> None:
+    a, b = make_friends()
+
+    async def run() -> None:
+        bob_tab = open_tab(b)
+        await bob_tab.connect()
+        ana_tab = open_tab(a)
+        await ana_tab.connect()
+        assert await bob_tab.receive_json_from() == {
+            "type": "presence",
+            "data": {"user_id": a.id, "online": True},
+        }
+        await ana_tab.disconnect()
+        assert await bob_tab.receive_json_from() == {
+            "type": "presence",
+            "data": {"user_id": a.id, "online": False},
+        }
+        await bob_tab.disconnect()
+
+    asyncio.run(run())
+
+
 def test_anotify_user_works_from_async_code() -> None:
     async def run() -> None:
         tab = open_tab(ana)
@@ -137,5 +172,24 @@ def test_anotify_user_works_from_async_code() -> None:
         await anotify_user(ana.id, "friend_added", {"from": "bob"})
         assert await tab.receive_json_from() == {"type": "friend_added", "data": {"from": "bob"}}
         await tab.disconnect()
+
+    asyncio.run(run())
+
+
+def test_second_tab_and_closing_one_are_silent() -> None:
+    a, b = make_friends()
+
+    async def run() -> None:
+        bob_tab = open_tab(b)
+        await bob_tab.connect()
+        tab_1, tab_2 = open_tab(a), open_tab(a)
+        await tab_1.connect()
+        await bob_tab.receive_json_from()
+        await tab_2.connect()
+        await tab_1.disconnect()
+        assert await bob_tab.receive_nothing()
+        await tab_2.disconnect()
+        assert (await bob_tab.receive_json_from())["data"]["online"] is False
+        await bob_tab.disconnect()
 
     asyncio.run(run())
