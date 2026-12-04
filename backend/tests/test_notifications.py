@@ -85,3 +85,17 @@ def test_reconnecting_subscribes_again() -> None:
         await second.disconnect()
 
     asyncio.run(run())
+
+
+def test_client_input_is_ignored() -> None:
+    async def run() -> None:
+        tab = open_tab(ana)
+        await tab.connect()
+        await tab.send_to(text_data="not json")
+        await tab.send_to(bytes_data=b"\x00\x01")
+
+        await sync_to_async(notify_user)(ana.id, "friend_request", {"from": "bob"})
+        assert await tab.receive_json_from() == NOTE
+        await tab.disconnect()
+
+    asyncio.run(run())

@@ -150,7 +150,8 @@ Adds the user with that id as a friend. No body.
 ## Live notifications (WebSocket)
 
 Connect once per tab to `/ws/notifications/` (same origin, so the `sessionid` cookie is sent
-automatically). Anonymous connections are closed right away.
+automatically). Only open it when logged in: for anonymous users the handshake is rejected
+(HTTP 403), so the browser fires `onclose` with code 1006.
 
 ```ts
 const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/notifications/`);
@@ -162,6 +163,8 @@ socket.onmessage = (e) => {
 Every message is `{"type": "<kind>", "data": {...}}` and only reaches the user it's meant
 for, on all their open tabs. If the socket closes (network drop, server restart), open a new
 one: reconnecting subscribes again.
+On logout, close the socket yourself (`socket.close()`): an open socket stays subscribed to
+the old user's events. Don't reconnect while logged out.
 
 The kinds (`friend_request`, `match_invite`, `tournament_started`, ...) are added by the
 tickets that create those events. Each one will be listed here with its `data`.
