@@ -400,3 +400,310 @@ def test_invalid_frame_does_not_break_room_cleanup(
 
     assert match.status == Match.Status.FINISHED
     assert match.end_reason == Match.EndReason.FORFEIT
+
+
+@pytest.fixture
+def opponent(db: None) -> User:
+    return User.objects.create_user(
+        username="opponent",
+        email="opponent@example.com",
+        display_name="Opponent",
+        password="test-password-123",
+    )
+
+
+@override_settings(
+    CHANNEL_LAYERS={
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer",
+        }
+    }
+)
+@pytest.mark.django_db(transaction=True)
+def test_online_matchmaking(
+    player: User,
+    opponent: User,
+) -> None:
+    async def run() -> None:
+        left, left_socket = await connect_player(player)
+        right, right_socket = await connect_player(opponent)
+
+        await send_message(
+            left_socket,
+            {"type": "join", "mode": "online"},
+        )
+
+        response = await left_socket.receive_output()
+        assert json.loads(response["text"]) == {"type": "waiting"}
+        assert left.waiting
+        assert left.room.match_id is None
+
+        await send_message(
+            right_socket,
+            {"type": "join", "mode": "online"},
+        )
+
+        response = await left_socket.receive_output()
+        assert json.loads(response["text"]) == {
+            "type": "matched",
+            "side": "left",
+        }
+
+        response = await right_socket.receive_output()
+        assert json.loads(response["text"]) == {
+            "type": "matched",
+            "side": "right",
+        }
+
+        assert left.room is right.room
+        assert left.room.has_players()
+        assert left.room.match_id is not None
+        assert not left.waiting
+
+        left_response = await left_socket.receive_output()
+        right_response = await right_socket.receive_output()
+
+        left_state = json.loads(left_response["text"])
+        right_state = json.loads(right_response["text"])
+
+        assert left_state["type"] == "state"
+        assert left_state == right_state
+
+        # The left player must not control the right paddle.
+        await send_message(
+            left_socket,
+            {"type": "input", "left": 1, "right": -1},
+        )
+
+        async with asyncio.timeout(3):
+            while left.room.get_inputs() != (1, 0):
+                await asyncio.sleep(0.01)
+
+        # The right player must not control the left paddle.
+        await send_message(
+            right_socket,
+            {"type": "input", "left": -1, "right": 1},
+        )
+
+        async with asyncio.timeout(3):
+            while right.room.get_inputs() != (1, 1):
+                await asyncio.sleep(0.01)
+
+        # Releasing the left paddle must not affect the right.
+        await send_message(
+            left_socket,
+            {"type": "input", "left": 0, "right": 0},
+        )
+
+        async with asyncio.timeout(3):
+            while left.room.get_inputs() != (0, 1):
+                await asyncio.sleep(0.01)
+
+        await disconnect_player(left_socket)
+
+        message = await receive_end(right_socket)
+
+        assert message["winner"] == "right"
+        assert message["reason"] == "forfeit"
+        assert right.room.finished
+        assert right.room.loop_task is None
+
+        await disconnect_player(right_socket)
+
+    asyncio.run(run())
+
+    match = Match.objects.get()
+
+    assert match.play_mode == Match.PlayMode.ONLINE
+    assert match.status == Match.Status.FINISHED
+    assert match.end_reason == Match.EndReason.FORFEIT
+
+    participants = list(match.players.order_by("slot"))
+
+    assert participants[0].user == player
+    assert participants[1].user == opponent
+    assert participants[0].is_winner is False
+    assert participants[1].is_winner is True
+
+
+@override_settings(
+    CHANNEL_LAYERS={
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer",
+        }
+    }
+)
+@pytest.mark.django_db(transaction=True)
+def test_online_waiting_disconnect(
+    player: User,
+    opponent: User,
+) -> None:
+    async def run() -> None:
+        first, first_socket = await connect_player(player)
+
+        await send_message(
+            first_socket,
+            {"type": "join", "mode": "online"},
+        )
+
+        response = await first_socket.receive_output()
+        assert json.loads(response["text"]) == {"type": "waiting"}
+        assert first.waiting
+
+        await disconnect_player(first_socket)
+
+        assert not first.waiting
+        assert len(GameConsumer.matchmaking) == 0
+        assert not GameConsumer.waiting_consumers
+
+        second, second_socket = await connect_player(opponent)
+
+        await send_message(
+            second_socket,
+            {"type": "join", "mode": "online"},
+        )
+
+        response = await second_socket.receive_output()
+        assert json.loads(response["text"]) == {"type": "waiting"}
+        assert second.waiting
+        assert second.room.match_id is None
+
+        await disconnect_player(second_socket)
+
+        assert len(GameConsumer.matchmaking) == 0
+        assert not GameConsumer.waiting_consumers
+
+    asyncio.run(run())
+
+    assert Match.objects.count() == 0
+
+
+@override_settings(
+    CHANNEL_LAYERS={
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer",
+        }
+    }
+)
+@pytest.mark.django_db(transaction=True)
+def test_online_win_is_saved(
+    player: User,
+    opponent: User,
+) -> None:
+    async def run() -> None:
+        left, left_socket = await connect_player(player)
+        right, right_socket = await connect_player(opponent)
+
+        await send_message(
+            left_socket,
+            {"type": "join", "mode": "online"},
+        )
+        response = await left_socket.receive_output()
+        assert json.loads(response["text"]) == {"type": "waiting"}
+
+        await send_message(
+            right_socket,
+            {"type": "join", "mode": "online"},
+        )
+
+        response = await left_socket.receive_output()
+        assert json.loads(response["text"])["type"] == "matched"
+
+        response = await right_socket.receive_output()
+        assert json.loads(response["text"])["type"] == "matched"
+
+        assert left.room is right.room
+
+        while left.room.engine.score.get_winner() is None:
+            left.room.engine.score.add_point("left")
+
+        left_end = await receive_end(left_socket)
+        right_end = await receive_end(right_socket)
+
+        assert left_end == right_end
+        assert left_end["winner"] == "left"
+        assert left_end["reason"] == "win"
+
+        assert left.room.finished
+        assert not left.room.has_players()
+        assert left.room.loop_task is None
+
+        await disconnect_player(left_socket)
+        await disconnect_player(right_socket)
+
+    asyncio.run(run())
+
+    match = Match.objects.get()
+
+    assert match.play_mode == Match.PlayMode.ONLINE
+    assert match.status == Match.Status.FINISHED
+    assert match.end_reason == Match.EndReason.SCORE
+
+    participants = list(match.players.order_by("slot"))
+
+    assert participants[0].user == player
+    assert participants[1].user == opponent
+    assert participants[0].is_winner is True
+    assert participants[1].is_winner is False
+    assert participants[0].score > participants[1].score
+
+
+@override_settings(
+    CHANNEL_LAYERS={
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer",
+        }
+    }
+)
+@pytest.mark.django_db(transaction=True)
+def test_online_concurrent_disconnects(
+    player: User,
+    opponent: User,
+) -> None:
+    async def run() -> None:
+        left, left_socket = await connect_player(player)
+        right, right_socket = await connect_player(opponent)
+
+        await send_message(
+            left_socket,
+            {"type": "join", "mode": "online"},
+        )
+
+        response = await left_socket.receive_output()
+        assert json.loads(response["text"]) == {"type": "waiting"}
+
+        await send_message(
+            right_socket,
+            {"type": "join", "mode": "online"},
+        )
+
+        response = await left_socket.receive_output()
+        assert json.loads(response["text"])["type"] == "matched"
+
+        response = await right_socket.receive_output()
+        assert json.loads(response["text"])["type"] == "matched"
+
+        assert left.room is right.room
+
+        await asyncio.gather(
+            disconnect_player(left_socket),
+            disconnect_player(right_socket),
+        )
+
+        assert left.room.finished
+        assert not left.room.connections
+        assert not left.room.senders
+        assert left.room.loop_task is None
+        assert len(GameConsumer.matchmaking) == 0
+        assert not GameConsumer.waiting_consumers
+
+    asyncio.run(run())
+
+    assert Match.objects.count() == 1
+
+    match = Match.objects.get()
+
+    assert match.play_mode == Match.PlayMode.ONLINE
+    assert match.status == Match.Status.FINISHED
+    assert match.end_reason == Match.EndReason.FORFEIT
+    assert match.players.filter(is_winner=True).count() == 1
