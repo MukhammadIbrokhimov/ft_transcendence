@@ -9,7 +9,7 @@ dependencies = [
     "djangorestframework>=3.18.3",
     "drf-spectacular>=0.30.0",
     "psycopg[binary]>=3.3.9",
-    "uvicorn[standard]>=0.54.0",
+    "uvicorn[standard]>=0.55.0",
 ]
 
 [tool.uv]
