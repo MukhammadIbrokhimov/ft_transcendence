@@ -8,8 +8,15 @@ import { useAuth } from "../auth/useAuth";
 import { useNavigate, Link } from "react-router";
 import { ApiError } from "../api/client";
 
+const backendErrorTranslations: Record<string, string> = {
+  "A user with that display name already exists.": "validation.displayNameExists",
+  "A user with that username already exists.": "validation.usernameExists",
+  "A user with that email already exists": "validation.emailExists",
+  "This password is too common.": "validation.passwordCommon",
+};
+
 const SignupPage = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { signup, isSigningUp } = useAuth();
   const navigate = useNavigate();
 
@@ -21,16 +28,6 @@ const SignupPage = () => {
   } = useForm<SignupFormData>({
     resolver: zodResolver(signupSchema),
   });
-
-  const backendErrorTranslations: Record<string, string> = {
-    "A user with that display name already exists.": "validation.displayNameExists",
-
-    "A user with that username already exists.": "validation.usernameExists",
-
-    "A user with that email already exists": "validation.emailExists",
-
-    "This password is too common.": "validation.passwordCommon",
-  };
 
   const onSubmit = async (data: SignupFormData) => {
     try {
@@ -54,15 +51,13 @@ const SignupPage = () => {
               ? [value]
               : [];
 
-          const translatedMessages = messages.map((message) => {
-            const translationKey = backendErrorTranslations[message];
-
-            return translationKey ? t(translationKey) : t("validation.genericError");
-          });
+          const translatedMessages = messages.map(
+            (message) => backendErrorTranslations[message] ?? message,
+          );
 
           const message = translatedMessages.length
             ? translatedMessages.join(" ")
-            : t("validation.genericError");
+            : "validation.genericError";
 
           if (["username", "email", "password", "display_name"].includes(field)) {
             setError(field as keyof SignupFormData, {
@@ -79,11 +74,13 @@ const SignupPage = () => {
       } else {
         setError("root.server", {
           type: "server",
-          message: t("validation.genericError"),
+          message: "validation.genericError",
         });
       }
     }
   };
+
+  const rootServerMessage = errors.root?.server?.message;
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen gap-4 bg-background">
@@ -134,8 +131,10 @@ const SignupPage = () => {
           error={errors.confirmPassword?.message}
         />
 
-        {errors.root?.server && (
-          <p className="text-sm text-red-500">{errors.root.server.message}</p>
+        {rootServerMessage && (
+          <p className="text-sm text-red-500">
+            {i18n.exists(rootServerMessage) ? t(rootServerMessage) : rootServerMessage}
+          </p>
         )}
 
         <button

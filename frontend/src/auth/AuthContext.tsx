@@ -1,6 +1,6 @@
 import { AuthContext } from "./authContextValue";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import {
   getCurrentUser,
@@ -19,19 +19,31 @@ type AuthProviderProps = {
 export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasAuthError, setHasAuthError] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [isSigningUp, setIsSigningUp] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  // Check whether an existing session is authenticated.
-  useEffect(() => {
-    getCurrentUser()
-      .then(setUser)
-      .catch(() => {
-        // Preserve the current user state on unexpected errors.
-      })
-      .finally(() => setIsLoading(false));
+  const loadCurrentUser = useCallback(async () => {
+    try {
+      setUser(await getCurrentUser());
+      setHasAuthError(false);
+    } catch {
+      setHasAuthError(true);
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void Promise.resolve().then(loadCurrentUser);
+  }, [loadCurrentUser]);
+
+  const retryAuth = useCallback(() => {
+    setIsLoading(true);
+    setHasAuthError(false);
+    return loadCurrentUser();
+  }, [loadCurrentUser]);
 
   async function login(data: LoginData) {
     setIsLoggingIn(true);
@@ -71,9 +83,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
       value={{
         user,
         isLoading,
+        hasAuthError,
         isLoggingIn,
         isSigningUp,
         isLoggingOut,
+        retryAuth,
         login,
         signup,
         logout,

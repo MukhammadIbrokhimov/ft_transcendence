@@ -101,9 +101,11 @@
     "invalidCredentials": "Correo electrónico o contraseña inválidos."
   },
   "common": {
-    "loading": "Cargando..."
+    "loading": "Cargando...",
+    "retry": "Reintentar"
   },
   "auth": {
-    "checkingAuthentication": "Verificando autenticación..."
+    "checkingAuthentication": "Verificando autenticación...",
+    "authenticationError": "No se pudo verificar tu sesión. Comprueba tu conexión e inténtalo de nuevo."
   }
 }

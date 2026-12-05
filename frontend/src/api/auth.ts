@@ -41,6 +41,15 @@ export function logout(): Promise<void> {
 }
 
 export async function getCurrentUser(): Promise<User | null> {
-  const user = await apiRequest<User | undefined>("/auth/me");
-  return user ?? null;
+  const user = await apiRequest<User | null | undefined>("/auth/me");
+
+  if (user === undefined) {
+    return null;
+  }
+
+  if (user === null) {
+    throw new Error("The current-user response was empty.");
+  }
+
+  return user;
 }

@@ -100,9 +100,11 @@
     "invalidCredentials": "Ungültige E-Mail oder Passwort."
   },
   "common": {
-    "loading": "Wird geladen..."
+    "loading": "Wird geladen...",
+    "retry": "Erneut versuchen"
   },
   "auth": {
-    "checkingAuthentication": "Überprüfung der Authentifizierung..."
+    "checkingAuthentication": "Überprüfung der Authentifizierung...",
+    "authenticationError": "Deine Sitzung konnte nicht überprüft werden. Überprüfe deine Verbindung und versuche es erneut."
   }
 }

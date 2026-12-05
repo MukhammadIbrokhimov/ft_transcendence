@@ -100,9 +100,11 @@
     "invalidCredentials": "ایمیل یا گذرواژه نادرست است."
   },
   "common": {
-    "loading": "در حال بارگذاری..."
+    "loading": "در حال بارگذاری...",
+    "retry": "تلاش دوباره"
   },
   "auth": {
-    "checkingAuthentication": "در حال راستی‌آزمایی..."
+    "checkingAuthentication": "در حال راستی‌آزمایی...",
+    "authenticationError": "تأیید نشست شما ممکن نشد. اتصال خود را بررسی و دوباره تلاش کنید."
   }
 }

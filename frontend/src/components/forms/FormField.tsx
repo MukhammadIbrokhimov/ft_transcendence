@@ -16,7 +16,8 @@ const FormField = <T extends FieldValues>({
   register,
   error,
 }: FormFieldProps<T>) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const displayedError = error && i18n.exists(error) ? t(error) : error;
 
   return (
     <div className="mb-4 flex flex-col gap-1">
@@ -36,9 +37,9 @@ const FormField = <T extends FieldValues>({
         aria-invalid={!!error}
         aria-describedby={error ? `${name}-error` : undefined}
       />
-      {error && (
+      {displayedError && (
         <span id={`${name}-error`} role="alert" className="text-red-500 text-sm mt-1">
-          {t(error)}
+          {displayedError}
         </span>
       )}
     </div>

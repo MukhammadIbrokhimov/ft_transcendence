@@ -99,9 +99,11 @@
     "invalidCredentials": "Invalid email or password."
   },
   "common": {
-    "loading": "Loading..."
+    "loading": "Loading...",
+    "retry": "Retry"
   },
   "auth": {
-    "checkingAuthentication": "Checking authentication..."
+    "checkingAuthentication": "Checking authentication...",
+    "authenticationError": "Couldn't verify your session. Check your connection and try again."
   }
 }

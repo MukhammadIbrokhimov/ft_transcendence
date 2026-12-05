@@ -99,9 +99,11 @@
     "invalidCredentials": "البريد الإلكتروني أو كلمة المرور غير صالحين."
   },
   "common": {
-    "loading": "جارٍ التحميل..."
+    "loading": "جارٍ التحميل...",
+    "retry": "إعادة المحاولة"
   },
   "auth": {
-    "checkingAuthentication": "جارٍ التحقق من المصادقة..."
+    "checkingAuthentication": "جارٍ التحقق من المصادقة...",
+    "authenticationError": "تعذّر التحقق من جلستك. تحقّق من اتصالك وحاول مرة أخرى."
   }
 }
