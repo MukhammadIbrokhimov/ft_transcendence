@@ -1,7 +1,7 @@
 import pytest
 
-from users.models import Match, MatchPlayer, User
-from users.services import MatchParticipant, create_match, finish_match
+from users.models import Match, MatchPlayer, PlayerStats, User
+from users.services import MatchParticipant, cancel_match, create_match, finish_match
 
 
 @pytest.fixture
@@ -406,3 +406,76 @@ def test_reject_winner_slot_for_normal_match(players: tuple[User, User]) -> None
 
     match.refresh_from_db()
     assert match.status == Match.Status.IN_PROGRESS
+
+
+# ==================== Match Cancellation ====================
+
+
+@pytest.mark.django_db
+def test_cancel_match(players: tuple[User, User]) -> None:
+    player1, player2 = players
+    match = create_match(player1, player2, play_mode=Match.PlayMode.ONLINE)
+
+    stats1, _ = PlayerStats.objects.get_or_create(user=player1)
+    stats2, _ = PlayerStats.objects.get_or_create(user=player2)
+
+    original_stats = (
+        stats1.wins,
+        stats1.losses,
+        stats2.wins,
+        stats2.losses,
+    )
+
+    cancelled = cancel_match(match.id)
+
+    match.refresh_from_db()
+    stats1.refresh_from_db()
+    stats2.refresh_from_db()
+
+    assert cancelled.id == match.id
+    assert match.status == Match.Status.CANCELLED
+    assert match.finished_at is not None
+    assert match.end_reason is None
+
+    assert not match.players.filter(is_winner=True).exists()
+
+    assert (
+        stats1.wins,
+        stats1.losses,
+        stats2.wins,
+        stats2.losses,
+    ) == original_stats
+
+
+@pytest.mark.django_db
+def test_cannot_cancel_match_twice(players: tuple[User, User]) -> None:
+    player1, player2 = players
+    match = create_match(player1, player2, play_mode=Match.PlayMode.ONLINE)
+
+    cancel_match(match.id)
+
+    with pytest.raises(ValueError, match="Match is not in progress"):
+        cancel_match(match.id)
+
+
+@pytest.mark.django_db
+def test_cannot_finish_cancelled_match(players: tuple[User, User]) -> None:
+    player1, player2 = players
+    match = create_match(player1, player2, play_mode=Match.PlayMode.ONLINE)
+
+    cancel_match(match.id)
+
+    with pytest.raises(ValueError, match="Match is not in progress"):
+        finish_match(
+            match.id,
+            score1=0,
+            score2=0,
+            end_reason=Match.EndReason.FORFEIT,
+            winner_slot=2,
+        )
+
+    match.refresh_from_db()
+
+    assert match.status == Match.Status.CANCELLED
+    assert match.end_reason is None
+    assert not match.players.filter(is_winner=True).exists()

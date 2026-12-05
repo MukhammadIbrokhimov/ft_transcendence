@@ -45,46 +45,6 @@ Open <https://localhost:8443> and click through the self-signed cert warning. `h
 | `make re` | `make clean` then `make up` |
 | `make api-types` | Generate frontend TypeScript types from the backend OpenAPI schema (requires the backend container running) |
 | `make api-types-check` | Regenerate types and check that they match the committed version |
-### Remote matchmaking
-
-Authenticated users can join the remote matchmaking queue
-through the `/ws/game/` WebSocket endpoint.
-
-The queue pairs players on a first-come, first-served basis.
-The first player controls the left paddle, and the second
-player controls the right paddle.
-
-#### WebSocket protocol
-
-Client messages:
-
-- `{"type": "join", "mode": "online"}`: Join the matchmaking queue.
-- `{"type": "input", "left": 1, "right": 0}`: Update paddle input.
-- `{"type": "leave"}`: Leave the queue or forfeit an active match.
-
-Server messages:
-
-- `waiting`: The player is waiting for an opponent.
-- `matched`: An opponent was found. The `side` field is `left` or `right`.
-- `state`: The current authoritative game state.
-- `end`: The final score, winner, and reason (`win` or `forfeit`).
-
-Input values must be -1, 0, or 1. In online mode, each player
-can only control their assigned paddle.
-
-Disconnecting while waiting removes the player from the queue.
-Disconnecting during an active match results in a forfeit.
-Completed online matches are persisted in PostgreSQL.
-
-#### Deployment constraint
-
-Matchmaking queues and active game rooms are stored in memory.
-The backend must run as a single instance with one Uvicorn worker.
-Multiple concurrent matches are supported within that process.
-
-Multi-worker and multi-instance matchmaking are not supported.
-Active rooms and waiting players are not recovered after a
-backend restart.
 
 ## Resources
 
@@ -127,6 +87,13 @@ _TODO (SCRUM-51): schema diagram, tables and relations._
 ## Features List
 
 _TODO (SCRUM-27): features with owner per feature._
+
+### Remote matchmaking
+
+- Send `{"type":"join","mode":"online"}` on the authenticated `/ws/game/` WebSocket to join the first-come, first-served queue. The server sends `waiting` while queued and `matched` with `side` (`left` or `right`) when paired. A failed pairing can send `waiting` again.
+- Every `input` message requires both `left` and `right` to be integers (`-1`, `0`, or `1`). Put your direction in the field for your assigned side, for example `{"type":"input","left":0,"right":1}` for the right player.
+- Send `{"type":"leave"}` to leave the queue or forfeit. The server sends `state` during play and `end` at match end. Duplicate joins receive an `error` with code `already_queued` or `already_in_match`.
+- Queues and active game rooms are held in memory and require one backend instance with one Uvicorn worker.
 
 ## Modules
 

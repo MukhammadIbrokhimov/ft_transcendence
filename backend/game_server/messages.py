@@ -31,6 +31,11 @@ class MatchedMessage(TypedDict):
     side: Player
 
 
+class ErrorMessage(TypedDict):
+    type: Literal["error"]
+    code: Literal["already_queued", "already_in_match"]
+
+
 class StateMessage(TypedDict):
     type: Literal["state"]
     state: GameState
@@ -44,4 +49,4 @@ class EndMessage(TypedDict):
 
 
 ClientMessage = JoinMessage | InputMessage | LeaveMessage
-ServerMessage = WaitingMessage | MatchedMessage | StateMessage | EndMessage
+ServerMessage = WaitingMessage | MatchedMessage | ErrorMessage | StateMessage | EndMessage

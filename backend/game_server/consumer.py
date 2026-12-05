@@ -6,10 +6,17 @@ from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
 from game_engine.state import GameState, Player
 from users.models import Match, MatchPlayer, User
-from users.services import MatchParticipant, create_match, finish_match
+from users.services import MatchParticipant, cancel_match, create_match, finish_match
 
 from .matchmaking import MatchmakingQueue, WaitingPlayer
-from .messages import EndMessage, EndReason, MatchedMessage, StateMessage, WaitingMessage
+from .messages import (
+    EndMessage,
+    EndReason,
+    ErrorMessage,
+    MatchedMessage,
+    StateMessage,
+    WaitingMessage,
+)
 from .room import GameRoom
 
 
@@ -17,6 +24,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
     matchmaking = MatchmakingQueue()
     matchmaking_lock = asyncio.Lock()
     waiting_consumers: dict[str, "GameConsumer"] = {}
+    active_user_ids: set[int] = set()
 
     async def connect(self) -> None:
         if not self.scope["user"].is_authenticated:
@@ -86,28 +94,30 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
 
     async def join_online(self) -> None:
         async with self.matchmaking_lock:
-            if self.waiting or self.room.match_id is not None or self.room.finished:
-                return
-
             user = self.scope["user"]
 
             if not isinstance(user, User) or not user.is_active:
                 return
 
-            player = WaitingPlayer(user=user, channel_name=self.channel_name)
-            pair = self.matchmaking.join(player)
-
-            if pair is None:
-                if len(self.matchmaking) == 1 and not self.waiting_consumers:
-                    self.waiting = True
-                    self.waiting_consumers[self.channel_name] = self
-
-                    message: WaitingMessage = {"type": "waiting"}
-                    await self.send_json(message)
-
+            if user.id in self.active_user_ids:
+                await self.send_queue_response({"type": "error", "code": "already_in_match"})
                 return
 
-            first, second = pair
+            if self.room.match_id is not None or self.room.finished:
+                return
+
+            player = WaitingPlayer(user=user, channel_name=self.channel_name)
+            result = self.matchmaking.join(player)
+
+            if result == "queued":
+                await self.register_waiting()
+                return
+
+            if result == "duplicate":
+                await self.send_queue_response({"type": "error", "code": "already_queued"})
+                return
+
+            _, first, second = result
             opponent = self.waiting_consumers[first.channel_name]
 
             try:
@@ -150,10 +160,66 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
                 "side": "right",
             }
 
-            await opponent.send_json(left_message)
-            await self.send_json(right_message)
+            try:
+                await opponent.send_json(left_message)
+            except OSError:
+                await self.cancel_pairing(room, opponent, self, second)
+                return
 
+            try:
+                await self.send_json(right_message)
+            except OSError:
+                await self.cancel_pairing(room, self, opponent, first)
+                return
+
+            room.online_user_ids = (first.user.id, second.user.id)
+            self.active_user_ids.update(room.online_user_ids)
             room.start(self.broadcast)
+
+    async def register_waiting(self) -> None:
+        self.waiting = True
+        self.waiting_consumers[self.channel_name] = self
+        await self.send_queue_response({"type": "waiting"})
+
+    async def send_queue_response(self, message: WaitingMessage | ErrorMessage) -> None:
+        try:
+            await self.send_json(message)
+        except OSError:
+            if self.waiting:
+                self.leave_queue()
+
+    def leave_queue(self) -> None:
+        self.matchmaking.leave(self.channel_name)
+        self.waiting_consumers.pop(self.channel_name, None)
+        self.waiting = False
+
+    async def cancel_pairing(
+        self,
+        room: GameRoom,
+        disconnected: "GameConsumer",
+        remaining: "GameConsumer",
+        survivor: WaitingPlayer,
+    ) -> None:
+        """Cancel a failed pairing while holding the matchmaking lock."""
+
+        room.finished = True
+        room.engine.game_over = True
+
+        if room.match_id is not None:
+            await database_sync_to_async(cancel_match)(room.match_id)
+
+        room.connections.clear()
+        room.senders.clear()
+        room.player_sides.clear()
+
+        disconnected.room = GameRoom()
+        disconnected.side = None
+        disconnected.waiting = False
+
+        remaining.room = GameRoom()
+        remaining.side = None
+        self.matchmaking.join(survivor)
+        await remaining.register_waiting()
 
     async def join_room(self) -> None:
         if self.room.match_id is not None or self.room.finished:
@@ -238,6 +304,10 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
 
             self.room.engine.game_over = True
             self.room.finished = True
+            if self.room.online_user_ids:
+                async with self.matchmaking_lock:
+                    self.active_user_ids.difference_update(self.room.online_user_ids)
+
             recipients = tuple(self.room.senders.items())
             self.room.senders.clear()
             self.room.connections.clear()
@@ -267,9 +337,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
     async def leave_room(self, notify: bool) -> None:
         async with self.matchmaking_lock:
             if self.waiting:
-                self.matchmaking.leave(self.channel_name)
-                self.waiting_consumers.pop(self.channel_name, None)
-                self.waiting = False
+                self.leave_queue()
                 return
 
             if self.room.match_id is None:

@@ -19,25 +19,25 @@ def make_player(number: int) -> WaitingPlayer:
 def test_first_player_waits(queue: MatchmakingQueue) -> None:
     player = make_player(1)
 
-    assert queue.join(player) is None
+    assert queue.join(player) == "queued"
     assert len(queue) == 1
 
 
 def test_players_are_paired_fifo(queue: MatchmakingQueue) -> None:
     players = [make_player(number) for number in range(1, 5)]
 
-    assert queue.join(players[0]) is None
-    assert queue.join(players[1]) == (players[0], players[1])
-    assert queue.join(players[2]) is None
-    assert queue.join(players[3]) == (players[2], players[3])
+    assert queue.join(players[0]) == "queued"
+    assert queue.join(players[1]) == ("paired", players[0], players[1])
+    assert queue.join(players[2]) == "queued"
+    assert queue.join(players[3]) == ("paired", players[2], players[3])
     assert len(queue) == 0
 
 
-def test_duplicate_join_is_ignored(queue: MatchmakingQueue) -> None:
+def test_duplicate_join_is_rejected(queue: MatchmakingQueue) -> None:
     player = make_player(1)
 
-    assert queue.join(player) is None
-    assert queue.join(player) is None
+    assert queue.join(player) == "queued"
+    assert queue.join(player) == "duplicate"
     assert len(queue) == 1
 
 
@@ -51,10 +51,10 @@ def test_user_cannot_match_against_self(
     )
     opponent = make_player(2)
 
-    assert queue.join(player) is None
-    assert queue.join(duplicate) is None
+    assert queue.join(player) == "queued"
+    assert queue.join(duplicate) == "duplicate"
     assert len(queue) == 1
-    assert queue.join(opponent) == (player, opponent)
+    assert queue.join(opponent) == ("paired", player, opponent)
 
 
 def test_waiting_player_can_leave(
@@ -67,7 +67,7 @@ def test_waiting_player_can_leave(
     queue.leave(player.channel_name)
 
     assert len(queue) == 0
-    assert queue.join(opponent) is None
+    assert queue.join(opponent) == "queued"
     assert len(queue) == 1
 
 

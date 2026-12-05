@@ -12,6 +12,7 @@ from .messages import ServerMessage
 class GameRoom:
     def __init__(self, required_players: int = 1) -> None:
         self.required_players = required_players
+        self.online_user_ids: tuple[int, ...] = ()
         self.player_sides: dict[str, Player] = {}
         self.senders: dict[str, Callable[[ServerMessage], Awaitable[None]]] = {}
         self.engine = GameEngine()
