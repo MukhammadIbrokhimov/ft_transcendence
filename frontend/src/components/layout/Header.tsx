@@ -55,8 +55,12 @@ const Header = () => {
                 src={user.avatar || "/default-avatar.png"}
                 alt={`${user.display_name}'s avatar`}
                 onError={(event) => {
-                  event.currentTarget.onerror = null;
-                  event.currentTarget.src = "/default-avatar.png";
+                  const image = event.currentTarget;
+                  const fallbackSrc = "/default-avatar.png";
+
+                  if (image.getAttribute("src") !== fallbackSrc) {
+                    image.src = fallbackSrc;
+                  }
                 }}
                 className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover border-2 border-border"
               />
