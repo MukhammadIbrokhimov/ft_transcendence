@@ -51,6 +51,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     try {
       const authenticatedUser = await loginRequest(data);
       setUser(authenticatedUser);
+      setHasAuthError(false);
     } finally {
       setIsLoggingIn(false);
     }
@@ -62,6 +63,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     try {
       const authenticatedUser = await signupRequest(data);
       setUser(authenticatedUser);
+      setHasAuthError(false);
     } finally {
       setIsSigningUp(false);
     }
