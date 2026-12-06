@@ -18,8 +18,9 @@ from rest_framework.response import Response
 
 from users.friends import ordered_pair
 from users.models import Friendship, Match, MatchPlayer, PlayerStats, User
-from users.ranking import get_player_rank
+from users.ranking import get_player_rank, ranked_player_stats
 from users.serializers import (
+    LeaderboardSerializer,
     LoginSerializer,
     MatchHistorySerializer,
     PlayerStatsSerializer,
@@ -216,3 +217,53 @@ def user_stats(request: Request, user_id: int) -> Response:
     }
 
     return Response(PlayerStatsSerializer(data).data)
+
+
+@extend_schema(
+    parameters=[
+        OpenApiParameter(
+            name="page",
+            type=int,
+            location=OpenApiParameter.QUERY,
+            required=False,
+        ),
+    ],
+    responses={
+        200: inline_serializer(
+            name="PaginatedLeaderboard",
+            fields={
+                "count": serializers.IntegerField(),
+                "next": serializers.URLField(allow_null=True),
+                "previous": serializers.URLField(allow_null=True),
+                "results": LeaderboardSerializer(many=True),
+            },
+        ),
+    },
+)
+@api_view(["GET"])
+def leaderboard(request: Request) -> Response:
+    players = ranked_player_stats().select_related("user")
+
+    paginator = PageNumberPagination()
+    paginator.page_size = 10
+
+    page = paginator.paginate_queryset(players, request)
+    assert page is not None
+    assert paginator.page is not None
+
+    results = []
+    for position, stats in enumerate(page, start=paginator.page.start_index()):
+        total = stats.wins + stats.losses
+
+        results.append(
+            {
+                "user_id": stats.user_id,
+                "display_name": stats.user.display_name,
+                "wins": stats.wins,
+                "losses": stats.losses,
+                "win_rate": round(stats.wins / total * 100, 2),
+                "rank": position,
+            }
+        )
+
+    return paginator.get_paginated_response(LeaderboardSerializer(results, many=True).data)

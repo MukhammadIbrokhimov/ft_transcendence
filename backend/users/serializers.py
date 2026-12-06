@@ -163,3 +163,15 @@ class PlayerStatsSerializer(serializers.Serializer[Any]):
         help_text="Percent, 0-100",
     )
     rank = serializers.IntegerField(read_only=True, allow_null=True)
+
+
+class LeaderboardSerializer(serializers.Serializer[Any]):
+    user_id = serializers.IntegerField(read_only=True)
+    display_name = serializers.CharField(read_only=True)
+    wins = serializers.IntegerField(read_only=True)
+    losses = serializers.IntegerField(read_only=True)
+    win_rate = serializers.FloatField(
+        read_only=True,
+        help_text="Percent, 0-100",
+    )
+    rank = serializers.IntegerField(read_only=True)
