@@ -720,6 +720,48 @@ def test_online_match_blocks_other_tab_until_finished(
 )
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.usefixtures("isolated_matchmaking")
+def test_online_finish_failure_releases_players(
+    player: User,
+    opponent: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail_finish_match(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("database unavailable")
+
+    async def run() -> None:
+        left, left_socket = await connect_player(player)
+        _, right_socket = await connect_player(opponent)
+        join_message: dict[str, object] = {"type": "join", "mode": "online"}
+
+        await send_message(left_socket, join_message)
+        await left_socket.receive_output()
+        await send_message(right_socket, join_message)
+        await left_socket.receive_output()
+        await right_socket.receive_output()
+        assert GameConsumer.active_user_ids == {player.pk, opponent.pk}
+
+        with monkeypatch.context() as patch:
+            patch.setattr("game_server.consumer.finish_match", fail_finish_match)
+            with pytest.raises(RuntimeError):
+                await left.finish_room("right", "forfeit", notify=False)
+
+        assert not GameConsumer.active_user_ids
+
+        await disconnect_player(right_socket)
+        await disconnect_player(left_socket)
+
+    asyncio.run(run())
+
+
+@override_settings(
+    CHANNEL_LAYERS={
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer",
+        }
+    }
+)
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("isolated_matchmaking")
 def test_online_waiting_send_failure_allows_retry(
     player: User,
     monkeypatch: pytest.MonkeyPatch,

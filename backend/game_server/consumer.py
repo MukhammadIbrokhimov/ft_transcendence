@@ -301,12 +301,12 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
                     )
             finally:
                 self.room.finishing = False
+                if self.room.online_user_ids:
+                    async with self.matchmaking_lock:
+                        self.active_user_ids.difference_update(self.room.online_user_ids)
 
             self.room.engine.game_over = True
             self.room.finished = True
-            if self.room.online_user_ids:
-                async with self.matchmaking_lock:
-                    self.active_user_ids.difference_update(self.room.online_user_ids)
 
             recipients = tuple(self.room.senders.items())
             self.room.senders.clear()
