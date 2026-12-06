@@ -4,11 +4,12 @@ from game_engine.state import GameState, Player, ScoreState
 
 Direction = Literal[-1, 0, 1]
 EndReason = Literal["win", "forfeit"]
+GameMode = Literal["local", "online"]
 
 
 class JoinMessage(TypedDict):
     type: Literal["join"]
-    mode: Literal["local"]
+    mode: GameMode
 
 
 class InputMessage(TypedDict):
@@ -19,6 +20,20 @@ class InputMessage(TypedDict):
 
 class LeaveMessage(TypedDict):
     type: Literal["leave"]
+
+
+class WaitingMessage(TypedDict):
+    type: Literal["waiting"]
+
+
+class MatchedMessage(TypedDict):
+    type: Literal["matched"]
+    side: Player
+
+
+class ErrorMessage(TypedDict):
+    type: Literal["error"]
+    code: Literal["already_queued", "already_in_match"]
 
 
 class StateMessage(TypedDict):
@@ -34,4 +49,4 @@ class EndMessage(TypedDict):
 
 
 ClientMessage = JoinMessage | InputMessage | LeaveMessage
-ServerMessage = StateMessage | EndMessage
+ServerMessage = WaitingMessage | MatchedMessage | ErrorMessage | StateMessage | EndMessage

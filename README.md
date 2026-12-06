@@ -45,6 +45,7 @@ Open <https://localhost:8443> and click through the self-signed cert warning. `h
 | `make re` | `make clean` then `make up` |
 | `make api-types` | Generate frontend TypeScript types from the backend OpenAPI schema (requires the backend container running) |
 | `make api-types-check` | Regenerate types and check that they match the committed version |
+
 ## Resources
 
 **AI usage:** _TODO (SCRUM-81): which AI tools were used, for which tasks and parts of the project._
@@ -86,6 +87,13 @@ _TODO (SCRUM-51): schema diagram, tables and relations._
 ## Features List
 
 _TODO (SCRUM-27): features with owner per feature._
+
+### Remote matchmaking
+
+- Send `{"type":"join","mode":"online"}` on the authenticated `/ws/game/` WebSocket to join the first-come, first-served queue. The server sends `waiting` while queued and `matched` with `side` (`left` or `right`) when paired. A failed pairing can send `waiting` again.
+- Every `input` message requires both `left` and `right` to be integers (`-1`, `0`, or `1`). Put your direction in the field for your assigned side, for example `{"type":"input","left":0,"right":1}` for the right player.
+- Send `{"type":"leave"}` to leave the queue or forfeit. The server sends `state` during play and `end` at match end. Duplicate joins receive an `error` with code `already_queued` or `already_in_match`.
+- Queues and active game rooms are held in memory and require one backend instance with one Uvicorn worker.
 
 ## Modules
 

@@ -193,3 +193,20 @@ def finish_match(
             PlayerStats.objects.filter(pk=stats.pk).update(**{field: F(field) + 1})
 
     return match
+
+
+@transaction.atomic
+def cancel_match(match_id: int) -> Match:
+    """Cancel an unfinished match without updating player statistics."""
+
+    match = Match.objects.select_for_update().get(pk=match_id)
+
+    if match.status != Match.Status.IN_PROGRESS:
+        raise ValueError("Match is not in progress")
+
+    match.status = Match.Status.CANCELLED
+    match.finished_at = timezone.now()
+
+    match.save(update_fields=["status", "finished_at"])
+
+    return match
