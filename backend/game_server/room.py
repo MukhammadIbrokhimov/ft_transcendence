@@ -6,7 +6,7 @@ from game_engine.engine import GameEngine
 from game_engine.state import GameState, Player
 
 from .loop import run_game_loop
-from .messages import ServerMessage
+from .messages import InputAck, ServerMessage
 
 
 class GameRoom:
@@ -18,6 +18,8 @@ class GameRoom:
         self.engine = GameEngine()
         self.left_input = 0
         self.right_input = 0
+        self.next_state_seq = 0
+        self.input_ack: InputAck = {"left": None, "right": None}
         self.connections: set[str] = set()
         self.loop_task: asyncio.Task[None] | None = None
         self.match_id: int | None = None
@@ -29,11 +31,21 @@ class GameRoom:
         self.left_input = max(-1, min(1, left))
         self.right_input = max(-1, min(1, right))
 
-    def set_player_input(self, channel_name: str, direction: int) -> None:
+    def set_player_input(
+        self, channel_name: str, direction: int, input_seq: int | None = None
+    ) -> None:
         side = self.player_sides.get(channel_name)
+        if side is None:
+            return
+
+        previous_seq = self.input_ack[side]
+        if previous_seq is not None and (input_seq is None or input_seq <= previous_seq):
+            return
+
+        self.input_ack[side] = input_seq
         if side == "left":
             self.left_input = max(-1, min(1, direction))
-        elif side == "right":
+        else:
             self.right_input = max(-1, min(1, direction))
 
     def get_inputs(self) -> tuple[int, int]:

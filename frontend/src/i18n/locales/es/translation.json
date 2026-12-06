@@ -25,7 +25,18 @@
       "title": "Perfil"
     },
     "game": {
-      "title": "Pong"
+      "title": "Pong",
+      "join": "Buscar oponente",
+      "leave": "Salir",
+      "connecting": "Conectando…",
+      "waiting": "Esperando a un oponente…",
+      "disconnected": "Se cerró la conexión. Inténtalo de nuevo.",
+      "leftControls": "Juegas a la izquierda. Usa ↑ y ↓ o W y S para mover la pala.",
+      "rightControls": "Juegas a la derecha. Usa ↑ y ↓ o W y S para mover la pala.",
+      "already_queued": "Tu cuenta ya está en la cola.",
+      "already_in_match": "Tu cuenta ya está jugando una partida.",
+      "won": "Has ganado.",
+      "lost": "Has perdido."
     },
     "privacy": {
       "title": "Política de Privacidad",
