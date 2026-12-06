@@ -51,6 +51,36 @@ describe("GameStateBuffer", () => {
     expect(buffer.sample(450 + TICK_MS / 2)?.ball.x).toBeCloseTo(115);
   });
 
+  it("recovers its three-tick playback delay after stalled frames arrive together", () => {
+    const buffer = new GameStateBuffer();
+    const ballX = (sequence: number) => 100 + 10 * sequence;
+    const lastBeforeStall = 1;
+    const stalledTicks = 21;
+    const lastInBurst = lastBeforeStall + stalledTicks;
+    const burstTime = NETWORK_DELAY_MS + lastInBurst * TICK_MS;
+
+    buffer.push(snapshot(0, ballX(0)), NETWORK_DELAY_MS);
+    buffer.push(snapshot(lastBeforeStall, ballX(lastBeforeStall)), NETWORK_DELAY_MS + TICK_MS);
+    expect(buffer.sample(burstTime - 1)?.ball.x).toBe(ballX(lastBeforeStall));
+
+    // The transport delivers 350 ms of queued frames in one burst.
+    for (let sequence = lastBeforeStall + 1; sequence <= lastInBurst; sequence++) {
+      buffer.push(snapshot(sequence, ballX(sequence)), burstTime);
+    }
+
+    expect(buffer.sample(burstTime)?.ball.x).toBeCloseTo(ballX(lastInBurst - 3));
+    expect(buffer.sample(burstTime + TICK_MS / 2)?.ball.x).toBeCloseTo(ballX(lastInBurst - 2.5));
+
+    for (let tick = 1; tick <= 8; tick++) {
+      const sequence = lastInBurst + tick;
+      const arrival = burstTime + tick * TICK_MS;
+      buffer.push(snapshot(sequence, ballX(sequence)), arrival);
+
+      expect(buffer.sample(arrival)?.ball.x).toBeCloseTo(ballX(sequence - 3));
+      expect(buffer.sample(arrival + TICK_MS / 2)?.ball.x).toBeCloseTo(ballX(sequence - 2.5));
+    }
+  });
+
   it("snaps to the new positions when a point resets play", () => {
     const buffer = new GameStateBuffer();
     const before = snapshot(0, 795);

@@ -19,7 +19,8 @@ export type GameSnapshot = {
 };
 
 const TICK_MS = 1000 / 60;
-const PLAYOUT_DELAY_MS = 3 * TICK_MS;
+const PLAYOUT_DELAY_TICKS = 3;
+const MAX_PLAYOUT_DELAY_TICKS = 2 * PLAYOUT_DELAY_TICKS;
 const MAX_SNAPSHOTS = 12;
 
 function interpolatePosition(from: Position, to: Position, progress: number): Position {
@@ -50,14 +51,22 @@ export class GameStateBuffer {
   }
 
   sample(now: number): GameState | undefined {
-    const first = this.snapshots[0];
-    if (!first) return undefined;
+    const latest = this.snapshots.at(-1);
+    if (!latest) return undefined;
 
-    const sequence = this.playbackSequence(now);
+    let sequence = this.playbackSequence(now);
+    if (latest.state_seq - sequence > MAX_PLAYOUT_DELAY_TICKS) {
+      // Restore the normal delay once per rendered frame after a burst.
+      this.anchorSequence = latest.state_seq;
+      this.anchorTime = now;
+      sequence = this.playbackSequence(now);
+    }
+
+    const first = this.snapshots[0];
     if (sequence <= first.state_seq) return first.state;
 
     const nextIndex = this.snapshots.findIndex((snapshot) => snapshot.state_seq > sequence);
-    if (nextIndex === -1) return this.snapshots.at(-1)?.state;
+    if (nextIndex === -1) return latest.state;
 
     const previous = this.snapshots[nextIndex - 1];
     const next = this.snapshots[nextIndex];
@@ -79,6 +88,6 @@ export class GameStateBuffer {
   }
 
   private playbackSequence(now: number): number {
-    return this.anchorSequence + (now - this.anchorTime - PLAYOUT_DELAY_MS) / TICK_MS;
+    return this.anchorSequence + (now - this.anchorTime) / TICK_MS - PLAYOUT_DELAY_TICKS;
   }
 }

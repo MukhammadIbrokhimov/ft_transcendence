@@ -10,6 +10,7 @@ class TestSocket {
 
   readyState = TestSocket.OPEN;
   onopen?: () => void;
+  onclose?: () => void;
   onmessage?: (event: MessageEvent) => void;
   send = vi.fn<(data: string) => void>();
   close = vi.fn();
@@ -90,5 +91,109 @@ it("plays ordered snapshots and sends sequenced input on the assigned side", () 
   expect(socket.send.mock.calls.slice(4).map(([data]) => JSON.parse(data))).toEqual([
     { type: "input", left: 0, right: 0, input_seq: 3 },
     { type: "input", left: -1, right: 0, input_seq: 4 },
+  ]);
+});
+
+it.each([
+  {
+    event: "a socket close",
+    disconnect: (socket: TestSocket) => socket.onclose?.(),
+    status: "The connection closed.",
+  },
+  {
+    event: "a server error",
+    disconnect: (socket: TestSocket) => socket.receive({ type: "error", code: "already_in_match" }),
+    status: "Your account is already playing a match.",
+  },
+])("clears the board and score after $event during a match", ({ disconnect, status }) => {
+  const requestFrame = vi.fn<(callback: FrameRequestCallback) => number>().mockReturnValue(1);
+  vi.stubGlobal("WebSocket", TestSocket);
+  vi.stubGlobal("requestAnimationFrame", requestFrame);
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+
+  render(<GamePage />);
+  fireEvent.click(screen.getByRole("button", { name: "Find an opponent" }));
+  const socket = TestSocket.last;
+  act(() => socket.onopen?.());
+  act(() => {
+    socket.receive({ type: "matched", side: "left" });
+    socket.receive(snapshot(0, 100));
+  });
+  const renderFrame = requestFrame.mock.lastCall?.[0];
+  act(() => renderFrame?.(performance.now()));
+  expect(screen.getByTestId("pong-ball")).toBeInTheDocument();
+  expect(screen.getByText("0 – 0")).toBeInTheDocument();
+
+  act(() => {
+    disconnect(socket);
+    renderFrame?.(performance.now());
+  });
+
+  expect(screen.getByRole("status")).toHaveTextContent(status);
+  expect(screen.queryByTestId("pong-ball")).not.toBeInTheDocument();
+  expect(screen.queryByText("0 – 0")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Find an opponent" })).toBeEnabled();
+});
+
+it("preserves typing and shortcuts while releasing held Pong keys", () => {
+  vi.stubGlobal("WebSocket", TestSocket);
+  vi.stubGlobal("requestAnimationFrame", vi.fn().mockReturnValue(1));
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+
+  render(
+    <>
+      <input aria-label="Player name" />
+      <textarea aria-label="Notes" />
+      <GamePage />
+    </>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Find an opponent" }));
+  const socket = TestSocket.last;
+  act(() => socket.onopen?.());
+  act(() => socket.receive({ type: "matched", side: "right" }));
+  socket.send.mockClear();
+
+  const dispatchKey = (
+    target: HTMLElement | Window,
+    type: "keydown" | "keyup",
+    init: KeyboardEventInit,
+  ) => {
+    const event = new KeyboardEvent(type, { ...init, bubbles: true, cancelable: true });
+    fireEvent(target, event);
+    return event.defaultPrevented;
+  };
+  const name = screen.getByRole("textbox", { name: "Player name" });
+  const notes = screen.getByRole("textbox", { name: "Notes" });
+  const up = { key: "w", code: "KeyW" };
+  const down = { key: "s", code: "KeyS" };
+
+  name.focus();
+  expect(dispatchKey(name, "keydown", up)).toBe(false);
+  expect(dispatchKey(name, "keyup", up)).toBe(false);
+  notes.focus();
+  expect(dispatchKey(notes, "keydown", { key: "ArrowDown", code: "ArrowDown" })).toBe(false);
+  expect(dispatchKey(notes, "keyup", { key: "ArrowDown", code: "ArrowDown" })).toBe(false);
+  notes.blur();
+
+  for (const modifier of ["ctrlKey", "metaKey", "altKey", "shiftKey"] as const) {
+    const shortcut = { ...down, [modifier]: true };
+    expect(dispatchKey(window, "keydown", shortcut)).toBe(false);
+    expect(dispatchKey(window, "keyup", shortcut)).toBe(false);
+  }
+  expect(socket.send).not.toHaveBeenCalled();
+
+  expect(dispatchKey(window, "keydown", up)).toBe(true);
+  notes.focus();
+  expect(dispatchKey(notes, "keyup", up)).toBe(false);
+  notes.blur();
+
+  expect(dispatchKey(window, "keydown", down)).toBe(true);
+  expect(dispatchKey(window, "keyup", { key: "ß", code: down.code, altKey: true })).toBe(false);
+
+  expect(socket.send.mock.calls.map(([data]) => JSON.parse(data))).toEqual([
+    { type: "input", left: 0, right: -1, input_seq: 1 },
+    { type: "input", left: 0, right: 0, input_seq: 2 },
+    { type: "input", left: 0, right: 1, input_seq: 3 },
+    { type: "input", left: 0, right: 0, input_seq: 4 },
   ]);
 });

@@ -25,13 +25,12 @@ const watchInput = (
   side: PlayerSide,
   nextSequence: () => number | undefined,
 ) => {
-  const pressed = new Set<string>();
+  const pressed = new Map<string, -1 | 1>();
   let direction: number | undefined;
 
   const sendDirection = () => {
-    const up = upKeys.some((key) => pressed.has(key));
-    const down = downKeys.some((key) => pressed.has(key));
-    const nextDirection = Number(down) - Number(up);
+    const directions = [...pressed.values()];
+    const nextDirection = Number(directions.includes(1)) - Number(directions.includes(-1));
 
     if (nextDirection === direction || socket.readyState !== WebSocket.OPEN) return;
     const sequence = nextSequence();
@@ -49,12 +48,25 @@ const watchInput = (
   };
 
   const handleKey = (event: KeyboardEvent) => {
+    const target = event.target;
+    const isEditing =
+      target instanceof HTMLElement &&
+      (target.isContentEditable || target.closest("input, textarea, select") !== null);
+    const hasModifier = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
     const key = event.key.toLowerCase();
-    if (!upKeys.includes(key) && !downKeys.includes(key)) return;
+    const keyId = event.code || key;
 
-    event.preventDefault();
-    if (event.type === "keydown") pressed.add(key);
-    else pressed.delete(key);
+    if (event.type === "keydown") {
+      const up = upKeys.includes(key);
+      const down = downKeys.includes(key);
+      if (isEditing || hasModifier || (!up && !down)) return;
+      pressed.set(keyId, down ? 1 : -1);
+    } else if (!pressed.delete(keyId)) {
+      return;
+    }
+
+    // Release a game key even if focus or modifiers changed while it was held.
+    if (!isEditing && !hasModifier) event.preventDefault();
     sendDirection();
   };
 
@@ -149,6 +161,7 @@ export const useOnlinePong = () => {
       if (connection.current !== socket) return;
       connection.current = null;
       buffer.current = null;
+      setGameState(undefined);
       setStatus({ type: "disconnected" });
     };
 
@@ -175,6 +188,8 @@ export const useOnlinePong = () => {
           break;
         case "error":
           connection.current = null;
+          buffer.current = null;
+          setGameState(undefined);
           socket.close();
           setStatus({ type: "error", code: message.code });
           break;
