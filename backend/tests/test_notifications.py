@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import Iterator
+from datetime import datetime
 
 import pytest
 from asgiref.sync import sync_to_async
@@ -8,7 +9,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.test import override_settings
 
 from notifications.consumer import NotificationConsumer
-from notifications.service import notify_user
+from notifications.service import anotify_user, notify_user
 from users.models import User
 
 
@@ -96,6 +97,45 @@ def test_client_input_is_ignored() -> None:
 
         await sync_to_async(notify_user)(ana.id, "friend_request", {"from": "bob"})
         assert await tab.receive_json_from() == NOTE
+        await tab.disconnect()
+
+    asyncio.run(run())
+
+
+def test_redis_down_does_not_raise(caplog: pytest.LogCaptureFixture) -> None:
+    unreachable = {"hosts": ["redis://localhost:1/0"]}
+    with override_settings(
+        CHANNEL_LAYERS={
+            "default": {"BACKEND": "channels_redis.core.RedisChannelLayer", "CONFIG": unreachable}
+        }
+    ):
+        notify_user(ana.id, "friend_added", {"from": "bob"})
+
+    assert "Could not notify user" in caplog.text
+
+
+def test_dates_in_data_arrive_as_text() -> None:
+    async def run() -> None:
+        tab = open_tab(ana)
+        await tab.connect()
+        await sync_to_async(notify_user)(
+            ana.id, "match_invite", {"at": datetime(2026, 12, 7, 10, 0)}
+        )
+        assert await tab.receive_json_from() == {
+            "type": "match_invite",
+            "data": {"at": "2026-12-07T10:00:00"},
+        }
+        await tab.disconnect()
+
+    asyncio.run(run())
+
+
+def test_anotify_user_works_from_async_code() -> None:
+    async def run() -> None:
+        tab = open_tab(ana)
+        await tab.connect()
+        await anotify_user(ana.id, "friend_added", {"from": "bob"})
+        assert await tab.receive_json_from() == {"type": "friend_added", "data": {"from": "bob"}}
         await tab.disconnect()
 
     asyncio.run(run())

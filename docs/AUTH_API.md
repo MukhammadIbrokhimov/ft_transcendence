@@ -166,5 +166,11 @@ one: reconnecting subscribes again.
 On logout, close the socket yourself (`socket.close()`): an open socket stays subscribed to
 the old user's events. Don't reconnect while logged out.
 
-The kinds (`friend_request`, `match_invite`, `tournament_started`, ...) are added by the
+The kinds (`friend_added`, `match_invite`, `tournament_started`, ...) are added by the
 tickets that create those events. Each one will be listed here with its `data`.
+
+### `friend_added`
+
+Someone added you as a friend (`POST /api/friends/{id}`, only the first time):
+
+    {"type": "friend_added", "data": {"from": {"id": 1, "username": "ana", "display_name": "Ana", "avatar": "..."}}}

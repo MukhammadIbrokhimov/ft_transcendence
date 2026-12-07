@@ -16,6 +16,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from notifications.service import notify_user
 from users.friends import ordered_pair
 from users.models import Friendship, Match, MatchPlayer, User
 from users.serializers import (
@@ -170,6 +171,8 @@ def friend_view(request: Request, user_id: int) -> Response:
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     _, created = Friendship.objects.get_or_create(user_1=user_1, user_2=user_2)
+    if created:
+        notify_user(other.pk, "friend_added", {"from": PublicUserSerializer(request.user).data})
     return Response(
         PublicUserSerializer(other).data,
         status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
