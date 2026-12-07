@@ -132,6 +132,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["leaderboard_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/{user_id}/matches": {
         parameters: {
             query?: never;
@@ -140,6 +156,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["users_matches_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/{user_id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Return a user's online match statistics. */
+        get: operations["users_stats_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -190,6 +223,18 @@ export interface components {
             status: string;
             db: string;
         };
+        Leaderboard: {
+            readonly user_id: number;
+            readonly display_name: string;
+            readonly wins: number;
+            readonly losses: number;
+            /**
+             * Format: double
+             * @description Percent, 0-100
+             */
+            readonly win_rate: number;
+            readonly rank: number;
+        };
         LoginRequest: {
             /** Format: email */
             email: string;
@@ -218,6 +263,14 @@ export interface components {
         };
         /** @enum {unknown} */
         NullEnum: null;
+        PaginatedLeaderboard: {
+            count: number;
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["Leaderboard"][];
+        };
         PaginatedMatchHistory: {
             count: number;
             /** Format: uri */
@@ -237,6 +290,16 @@ export interface components {
          * @enum {string}
          */
         PlayModeEnum: "local" | "online";
+        PlayerStats: {
+            readonly wins: number;
+            readonly losses: number;
+            /**
+             * Format: double
+             * @description Percent, 0-100
+             */
+            readonly win_rate: number;
+            readonly rank: number | null;
+        };
         /**
          * @description * `user` - User
          *     * `guest` - Guest
@@ -363,6 +426,13 @@ export interface operations {
                     "application/json": components["schemas"]["User"];
                 };
             };
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     auth_signup_create: {
@@ -485,6 +555,27 @@ export interface operations {
             };
         };
     };
+    leaderboard_retrieve: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedLeaderboard"];
+                };
+            };
+        };
+    };
     users_matches_retrieve: {
         parameters: {
             query?: {
@@ -504,6 +595,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedMatchHistory"];
+                };
+            };
+        };
+    };
+    users_stats_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerStats"];
                 };
             };
         };
