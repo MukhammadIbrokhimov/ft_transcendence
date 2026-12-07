@@ -7,9 +7,11 @@ from channels.layers import get_channel_layer
 from django.core.serializers.json import DjangoJSONEncoder
 from redis.exceptions import RedisError
 
-from notifications.consumer import user_group
-
 logger = logging.getLogger(__name__)
+
+
+def user_group(user_id: int) -> str:
+    return f"user_{user_id}"
 
 
 async def anotify_user(user_id: int, kind: str, data: dict[str, Any]) -> None:

@@ -6,8 +6,11 @@ import pytest
 from asgiref.sync import sync_to_async
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth.models import AnonymousUser
+from django.core.cache import cache
 from django.test import override_settings
+from redis.exceptions import RedisError
 
+from notifications import presence
 from notifications.consumer import NotificationConsumer
 from notifications.service import anotify_user, notify_user
 from users.models import Friendship, User
@@ -193,3 +196,35 @@ def test_second_tab_and_closing_one_are_silent() -> None:
         await bob_tab.disconnect()
 
     asyncio.run(run())
+
+
+def test_presence_has_ttl_and_heartbeat_refreshes_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    touched: list[tuple[str, int]] = []
+
+    class SpyCache:
+        def __getattr__(self, name: str) -> object:
+            return getattr(cache, name)
+
+        def touch(self, key: str, timeout: int) -> bool:
+            touched.append((key, timeout))
+            return cache.touch(key, timeout)
+
+    monkeypatch.setattr(presence, "cache", SpyCache())
+    assert presence.tab_opened(ana.id)
+    presence.still_here(ana.id)
+    assert touched == [(f"presence:{ana.id}", presence.PRESENCE_TTL)] * 2
+
+
+def test_presence_survives_redis_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    class DownCache:
+        def __getattr__(self, name: str) -> object:
+            def down(*args: object, **kwargs: object) -> None:
+                raise RedisError
+
+            return down
+
+    monkeypatch.setattr(presence, "cache", DownCache())
+    assert presence.tab_opened(ana.id) is False
+    assert presence.tab_closed(ana.id) is False
+    presence.still_here(ana.id)
+    assert presence.is_online(ana.id) is False
