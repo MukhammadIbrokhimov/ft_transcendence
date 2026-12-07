@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 from django.test import Client
 
@@ -98,3 +100,23 @@ def test_friends_responses_hide_email(ana_client: Client, bob: User) -> None:
     assert "email" not in added.json()
     listed = ana_client.get("/api/friends")
     assert "email" not in listed.json()[0]
+
+
+def test_adding_notifies_the_friend_once(
+    ana_client: Client, ana: User, bob: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[tuple[int, str, dict[str, Any]]] = []
+
+    def fake_notify(user_id: int, kind: str, data: dict[str, Any]) -> None:
+        sent.append((user_id, kind, data))
+
+    monkeypatch.setattr("users.views.notify_user", fake_notify)
+
+    ana_client.post(f"/api/friends/{bob.pk}")
+    ana_client.post(f"/api/friends/{bob.pk}")
+
+    assert len(sent) == 1
+    user_id, kind, data = sent[0]
+    assert user_id == bob.pk
+    assert kind == "friend_added"
+    assert data["from"]["username"] == "ana"
