@@ -73,7 +73,15 @@ DATABASES = {
 CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {"hosts": [os.environ.get("REDIS_URL", "redis://localhost:6379/0")]},
+        "CONFIG": {
+            "hosts": [
+                {
+                    "address": os.environ.get("REDIS_URL", "redis://localhost:6379/0"),
+                    # Above channels_redis's 5 s BZPOPMIN; redis-py's 5 s default drops idle sockets
+                    "socket_timeout": 10,
+                }
+            ]
+        },
     }
 }
 
