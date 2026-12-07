@@ -10,6 +10,7 @@ from users.services import MatchParticipant, cancel_match, create_match, finish_
 
 from .matchmaking import MatchmakingQueue, WaitingPlayer
 from .messages import (
+    MAX_INPUT_SEQ,
     EndMessage,
     EndReason,
     ErrorMessage,
@@ -89,8 +90,15 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
             if self.side is None:
                 self.room.set_inputs(left, right)
             else:
+                input_seq: int | None = None
+                if "input_seq" in content:
+                    seq = content["input_seq"]
+                    if type(seq) is not int or not 0 <= seq <= MAX_INPUT_SEQ:
+                        return
+                    input_seq = seq
+
                 direction = left if self.side == "left" else right
-                self.room.set_player_input(self.channel_name, direction)
+                self.room.set_player_input(self.channel_name, direction, input_seq)
 
     async def join_online(self) -> None:
         async with self.matchmaking_lock:
@@ -252,6 +260,10 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
         if self.side is None:
             await self.send_json(message)
         else:
+            message["state_seq"] = self.room.next_state_seq
+            message["input_ack"] = self.room.input_ack.copy()
+            self.room.next_state_seq += 1
+
             for sender in tuple(self.room.senders.values()):
                 try:
                     await sender(message)

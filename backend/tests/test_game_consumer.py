@@ -1,6 +1,7 @@
 # mypy: disable-error-code="no-untyped-call"
 import asyncio
 import json
+from typing import cast
 
 import pytest
 from asgiref.testing import ApplicationCommunicator
@@ -10,7 +11,7 @@ from django.test import override_settings
 from game_engine.state import Player
 from game_server.consumer import GameConsumer
 from game_server.matchmaking import MatchmakingQueue
-from game_server.messages import ServerMessage
+from game_server.messages import MAX_INPUT_SEQ, InputAck, ServerMessage, StateMessage
 from users.models import Match, PlayerStats, User
 
 
@@ -71,6 +72,8 @@ async def join_game(
     message = json.loads(response["text"])
 
     assert message["type"] == "state"
+    assert "state_seq" not in message
+    assert "input_ack" not in message
 
 
 async def receive_end(
@@ -587,6 +590,144 @@ def isolated_matchmaking(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(GameConsumer, "matchmaking_lock", asyncio.Lock())
     monkeypatch.setattr(GameConsumer, "waiting_consumers", {})
     monkeypatch.setattr(GameConsumer, "active_user_ids", set())
+
+
+@override_settings(
+    CHANNEL_LAYERS={
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer",
+        }
+    }
+)
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("isolated_matchmaking")
+def test_online_play_with_100_ms_one_way_latency(
+    player: User,
+    opponent: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def run() -> None:
+        latency = 0.1
+        left, left_socket = await connect_player(player)
+        right, right_socket = await connect_player(opponent)
+        next_seq = 0
+        last_ack: InputAck = {"left": None, "right": None}
+
+        async def send_with_latency(
+            socket: ApplicationCommunicator, *messages: dict[str, object]
+        ) -> None:
+            await asyncio.sleep(latency)
+            for message in messages:
+                await send_message(socket, message)
+
+        async def read_message(socket: ApplicationCommunicator) -> ServerMessage:
+            response = await socket.receive_output(timeout=3)
+            return cast(ServerMessage, json.loads(response["text"]))
+
+        def verify_state_sequence(message: StateMessage) -> None:
+            nonlocal next_seq, last_ack
+            assert message["state_seq"] == next_seq
+            next_seq += 1
+            ack = message["input_ack"]
+            for previous, current in (
+                (last_ack["left"], ack["left"]),
+                (last_ack["right"], ack["right"]),
+            ):
+                if previous is not None:
+                    assert current is not None and current >= previous
+            last_ack = ack
+
+        async def read_shared_state(expected_ack: InputAck) -> StateMessage:
+            async with asyncio.timeout(3):
+                while True:
+                    left_message, right_message = await asyncio.gather(
+                        read_message(left_socket), read_message(right_socket)
+                    )
+                    assert left_message == right_message
+                    assert left_message["type"] == "state"
+                    verify_state_sequence(left_message)
+                    if left_message["input_ack"] == expected_ack:
+                        return left_message
+
+        async with asyncio.TaskGroup() as deliveries:
+
+            def delay_server_frames(consumer: GameConsumer) -> None:
+                send_frame = consumer.base_send
+
+                async def deliver(message: dict[str, object]) -> None:
+                    await asyncio.sleep(latency)
+                    await send_frame(message)
+
+                async def queue_frame(message: dict[str, object]) -> None:
+                    # The simulation keeps ticking while each frame is in transit.
+                    deliveries.create_task(deliver(message))
+
+                monkeypatch.setattr(consumer, "base_send", queue_frame)
+
+            delay_server_frames(left)
+            delay_server_frames(right)
+            join: dict[str, object] = {"type": "join", "mode": "online"}
+            await send_with_latency(left_socket, join)
+            assert await read_message(left_socket) == {"type": "waiting"}
+            await send_with_latency(right_socket, join)
+            assert await read_message(left_socket) == {"type": "matched", "side": "left"}
+            assert await read_message(right_socket) == {"type": "matched", "side": "right"}
+
+            initial = await read_shared_state({"left": None, "right": None})
+            await asyncio.gather(
+                send_with_latency(
+                    left_socket, {"type": "input", "left": 1, "right": 1, "input_seq": 2}
+                ),
+                send_with_latency(
+                    right_socket, {"type": "input", "left": -1, "right": -1, "input_seq": 0}
+                ),
+            )
+            moving = await read_shared_state({"left": 2, "right": 0})
+            assert moving["state"]["left_paddle"]["y"] > initial["state"]["left_paddle"]["y"]
+            assert moving["state"]["right_paddle"]["y"] < initial["state"]["right_paddle"]["y"]
+
+            await asyncio.gather(
+                send_with_latency(
+                    left_socket, {"type": "input", "left": 0, "right": 0, "input_seq": 3}
+                ),
+                send_with_latency(
+                    right_socket, {"type": "input", "left": 0, "right": 0, "input_seq": 1}
+                ),
+            )
+            stopped = await read_shared_state({"left": 3, "right": 1})
+
+            ignored_sequences = [2, 3, False, -1, 3.5, MAX_INPUT_SEQ + 1, "4", None]
+            ignored_messages: list[dict[str, object]] = [
+                {"type": "input", "left": -1, "right": 0, "input_seq": seq}
+                for seq in ignored_sequences
+            ]
+            ignored_messages.append({"type": "input", "left": -1, "right": 0})
+            # The join error arrives after that socket has processed every input above.
+            await send_with_latency(left_socket, *ignored_messages, join)
+            async with asyncio.timeout(3):
+                while True:
+                    message = await read_message(left_socket)
+                    if message["type"] == "error":
+                        assert message["code"] == "already_in_match"
+                        break
+                    assert message["type"] == "state"
+                    verify_state_sequence(message)
+                    assert message["input_ack"] == stopped["input_ack"]
+                    assert message["state"]["left_paddle"] == stopped["state"]["left_paddle"]
+
+            message = await read_message(left_socket)
+            assert message["type"] == "state"
+            verify_state_sequence(message)
+            assert message["input_ack"] == stopped["input_ack"]
+            assert message["state"]["left_paddle"] == stopped["state"]["left_paddle"]
+
+            await send_with_latency(left_socket, {"type": "leave"})
+            assert (await receive_end(left_socket))["reason"] == "forfeit"
+            assert (await receive_end(right_socket))["reason"] == "forfeit"
+            await disconnect_player(left_socket)
+            await disconnect_player(right_socket)
+
+    asyncio.run(run())
 
 
 @override_settings(

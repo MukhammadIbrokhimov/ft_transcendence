@@ -1,10 +1,11 @@
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 from game_engine.state import GameState, Player, ScoreState
 
 Direction = Literal[-1, 0, 1]
 EndReason = Literal["win", "forfeit"]
 GameMode = Literal["local", "online"]
+MAX_INPUT_SEQ = (1 << 53) - 1
 
 
 class JoinMessage(TypedDict):
@@ -16,6 +17,7 @@ class InputMessage(TypedDict):
     type: Literal["input"]
     left: Direction
     right: Direction
+    input_seq: NotRequired[int]
 
 
 class LeaveMessage(TypedDict):
@@ -36,9 +38,16 @@ class ErrorMessage(TypedDict):
     code: Literal["already_queued", "already_in_match"]
 
 
+class InputAck(TypedDict):
+    left: int | None
+    right: int | None
+
+
 class StateMessage(TypedDict):
     type: Literal["state"]
     state: GameState
+    state_seq: NotRequired[int]
+    input_ack: NotRequired[InputAck]
 
 
 class EndMessage(TypedDict):

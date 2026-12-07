@@ -25,7 +25,18 @@
       "title": "Profile"
     },
     "game": {
-      "title": "Pong"
+      "title": "Pong",
+      "join": "Find an opponent",
+      "leave": "Leave",
+      "connecting": "Connecting…",
+      "waiting": "Waiting for an opponent…",
+      "disconnected": "The connection closed. Try again.",
+      "leftControls": "You play on the left. Move with ↑ and ↓ or W and S.",
+      "rightControls": "You play on the right. Move with ↑ and ↓ or W and S.",
+      "already_queued": "Your account is already in the queue.",
+      "already_in_match": "Your account is already playing a match.",
+      "won": "You won.",
+      "lost": "You lost."
     },
     "privacy": {
       "title": "Privacy Policy",
