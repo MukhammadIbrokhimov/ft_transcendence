@@ -24,5 +24,8 @@ async def run_game_loop(
 
         await broadcast(engine.get_state())
 
+        if engine.game_over:
+            return
+
         next_tick += TICK_INTERVAL
         await asyncio.sleep(max(0.0, next_tick - monotonic()))
