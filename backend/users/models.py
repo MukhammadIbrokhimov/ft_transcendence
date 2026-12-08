@@ -23,6 +23,8 @@ class User(AbstractUser):
         blank=True,
         default="",
     )
+    # Set for users who signed up or logged in with GitHub (their GitHub account id).
+    github_id = models.BigIntegerField(unique=True, null=True, blank=True)
 
     # tracks accounts creation and updates
     created_at = models.DateTimeField(auto_now_add=True)
