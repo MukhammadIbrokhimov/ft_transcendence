@@ -10,6 +10,7 @@ from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import UploadedFile
 from rest_framework import serializers
 
+from notifications.presence import is_online
 from users.avatars import DEFAULT_AVATAR_URL, check_avatar
 from users.models import Match, MatchPlayer, User
 
@@ -30,6 +31,16 @@ class UserSerializer(serializers.ModelSerializer[User]):
 class PublicUserSerializer(UserSerializer):
     class Meta(UserSerializer.Meta):
         fields = ["id", "username", "display_name", "avatar"]
+
+
+class FriendSerializer(PublicUserSerializer):
+    online = serializers.SerializerMethodField()
+
+    class Meta(PublicUserSerializer.Meta):
+        fields = [*PublicUserSerializer.Meta.fields, "online"]
+
+    def get_online(self, user: User) -> bool:
+        return is_online(user.pk)
 
 
 class SignupSerializer(serializers.ModelSerializer[User]):

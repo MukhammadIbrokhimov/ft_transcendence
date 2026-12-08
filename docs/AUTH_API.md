@@ -129,7 +129,9 @@ mutual: if Ana adds Bob, both see each other in their list.
 
 ### `GET /api/friends`
 
-- 200: a list of users (same shape as above), e.g. `[{"id": 2, "username": "bob", ...}]`.
+- 200: a list of users (same shape as above) plus `online`, e.g.
+  `[{"id": 2, "username": "bob", ..., "online": true}]`. `online` is true while the friend
+  has at least one tab connected to `/ws/notifications/`.
   Empty list if you have no friends.
 
 ### `POST /api/friends/{id}`
@@ -174,3 +176,11 @@ tickets that create those events. Each one will be listed here with its `data`.
 Someone added you as a friend (`POST /api/friends/{id}`, only the first time):
 
     {"type": "friend_added", "data": {"from": {"id": 1, "username": "ana", "display_name": "Ana", "avatar": "..."}}}
+
+### `presence`
+
+A friend came online (first tab opened) or went offline (last tab closed):
+
+    {"type": "presence", "data": {"user_id": 2, "online": true}}
+
+Opening a second tab or closing one of several sends nothing: the friend is still online. To build the online list: open the socket first, then `GET /api/friends` for the current state, then apply `presence` messages as they come.
