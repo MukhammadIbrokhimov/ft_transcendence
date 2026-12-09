@@ -17,8 +17,9 @@ const FormField = <T extends FieldValues>({
   error,
 }: FormFieldProps<T>) => {
   const { t, i18n } = useTranslation();
-  const displayedError = error && i18n.exists(error) ? t(error) : error;
-
+  const displayedErrors = error
+    ?.split("\n")
+    .map((message) => (i18n.exists(message) ? t(message) : message));
   return (
     <div className="mb-4 flex flex-col gap-1">
       <label htmlFor={name} className="text-sm font-medium text-text-muted">
@@ -37,9 +38,13 @@ const FormField = <T extends FieldValues>({
         aria-invalid={!!error}
         aria-describedby={error ? `${name}-error` : undefined}
       />
-      {displayedError && (
+      {displayedErrors && displayedErrors.length > 0 && (
         <span id={`${name}-error`} role="alert" className="text-red-500 text-sm mt-1">
-          {displayedError}
+          {displayedErrors.map((message, index) => (
+            <span key={`${name}-error-${index}`} className="block">
+              {message}
+            </span>
+          ))}
         </span>
       )}
     </div>

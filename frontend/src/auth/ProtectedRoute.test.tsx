@@ -19,7 +19,7 @@ const authenticatedUser = {
   username: "test",
   email: "test@example.com",
   display_name: "Test User",
-  avatar: null,
+  avatar: "/default-avatar.png",
 };
 
 function renderProtectedRoute() {

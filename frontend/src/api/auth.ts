@@ -1,24 +1,9 @@
+import type { components } from "./schema";
 import { apiRequest } from "./client";
 
-export type User = {
-  id: number;
-  username: string;
-  email: string;
-  display_name: string;
-  avatar: string | null;
-};
-
-export type SignupData = {
-  username: string;
-  email: string;
-  password: string;
-  display_name: string;
-};
-
-export type LoginData = {
-  email: string;
-  password: string;
-};
+export type User = components["schemas"]["User"];
+export type SignupData = components["schemas"]["SignupRequest"];
+export type LoginData = components["schemas"]["LoginRequest"];
 
 export function signup(data: SignupData): Promise<User> {
   return apiRequest<User>("/auth/signup", {

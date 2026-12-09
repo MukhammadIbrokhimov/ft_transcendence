@@ -82,4 +82,20 @@ describe("SignupPage", () => {
 
     expect(await screen.findByText("Passwort ist zu häufig")).toBeInTheDocument();
   });
+
+  it("translates multiple backend password errors individually", async () => {
+    vi.mocked(signup).mockRejectedValueOnce(
+      new ApiError(400, {
+        password: ["This password is too common.", "The password is too similar to the username."],
+      }),
+    );
+
+    renderSignupPage();
+
+    fillSignupForm();
+    fireEvent.click(screen.getByRole("button", { name: "Signup" }));
+
+    expect(await screen.findByText("Password is too common")).toBeInTheDocument();
+    expect(screen.getByText("The password is too similar to the username.")).toBeInTheDocument();
+  });
 });

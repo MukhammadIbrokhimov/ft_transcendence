@@ -51,12 +51,12 @@ const SignupPage = () => {
               ? [value]
               : [];
 
-          const translatedMessages = messages.map(
+          const normalizedMessages = messages.map(
             (message) => backendErrorTranslations[message] ?? message,
           );
 
-          const message = translatedMessages.length
-            ? translatedMessages.join(" ")
+          const message = normalizedMessages.length
+            ? normalizedMessages.join("\n")
             : "validation.genericError";
 
           if (["username", "email", "password", "display_name"].includes(field)) {
