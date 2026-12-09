@@ -8,7 +8,7 @@ export default function ProtectedRoute() {
   const { t } = useTranslation();
 
   if (isLoading) {
-    return <p>{t("auth.checkingAuthentication")}</p>;
+    return <p>{t("common.loading")}</p>;
   }
 
   if (hasAuthError) {
