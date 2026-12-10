@@ -5,6 +5,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from django.conf import settings
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 
 from users.models import User
@@ -73,7 +74,11 @@ def user_for_github(gh: GitHubUser) -> User:
     name = _free_name(gh.login)
     user = User(username=name, display_name=name, email=gh.email, github_id=gh.id)
     user.set_unusable_password()
-    user.save()
+    try:
+        with transaction.atomic():
+            user.save()
+    except IntegrityError:
+        return User.objects.get(github_id=gh.id)
     return user
 
 

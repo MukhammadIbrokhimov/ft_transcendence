@@ -116,7 +116,7 @@ def github_callback(request: HttpRequest) -> HttpResponse:
         user = github.user_for_github(github.fetch_user(github.exchange_code(code)))
     except github.GitHubError as error:
         return redirect(f"/?github_error={error}")
-    except OSError:
+    except (OSError, ValueError, KeyError):
         return redirect("/?github_error=github")
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     return redirect("/")

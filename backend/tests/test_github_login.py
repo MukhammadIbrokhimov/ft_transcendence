@@ -114,3 +114,18 @@ def test_email_of_another_account_is_not_linked(
 
     assert r["Location"] == "/?github_error=email_taken"
     assert not User.objects.filter(github_id=12345).exists()
+
+
+@pytest.mark.django_db
+def test_broken_github_reply_is_an_error(client: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    def reply_without_id(token: str) -> GitHubUser:
+        raise KeyError("id")
+
+    monkeypatch.setattr(github, "exchange_code", lambda code: "fake-token")
+    monkeypatch.setattr(github, "fetch_user", reply_without_id)
+    state = start_login(client)
+
+    r = client.get(f"/api/auth/github/callback?code=abc&state={state}")
+
+    assert r.status_code == 302
+    assert r["Location"] == "/?github_error=github"
