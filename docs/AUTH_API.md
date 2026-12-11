@@ -169,6 +169,65 @@ Adds the user with that id as a friend. No body.
 - 400: the id is your own.
 - 404: no user with that id.
 
+## Tournaments
+
+Login needed for all three. Single elimination for 4 or 8 players.
+
+A tournament looks like this (used in the responses below):
+
+```json
+{
+  "id": 1,
+  "name": "42 Cup",
+  "state": "open_registration",
+  "number_of_players": 4,
+  "players": [{"id": 5, "username": "ana", "display_name": "Ana", "avatar": "..."}]
+}
+```
+
+`players` are in sign-up order. The first one is the creator.
+
+### `GET /api/tournaments`
+
+- 200: a list of tournaments that are open for registration, newest first.
+  Empty list if there are none.
+
+### `GET /api/tournaments/{id}`
+
+- 200: the tournament (any state).
+- 404: no tournament with that id.
+
+### `POST /api/tournaments`
+
+Creates a tournament. You join it automatically, as its creator.
+
+Body: `{"name": "42 Cup", "number_of_players": 4}`
+
+- 201: the tournament.
+- 400: field errors, e.g. `{"number_of_players": ["A tournament has 4 or 8 players."]}`
+
+### `POST /api/tournaments/{id}/join`
+
+No body.
+
+- 200: the tournament, with you in `players`.
+- 400: `{"detail": "..."}`, one of:
+  - `"Tournament cannot be joined"`
+  - `"You already joined this tournament"`
+  - `"Tournament is full"`
+- 404: no tournament with that id.
+
+### `POST /api/tournaments/{id}/start`
+
+Only the creator can start it, and only when it is full. No body.
+Starting builds the whole bracket. In round 1, the 1st player plays the 2nd, the 3rd plays
+the 4th, and so on (sign-up order). Each winner moves on to a match of the next round.
+
+- 200: the tournament, with `state: "started"`.
+- 400: `{"detail": "Tournament is not full yet"}` or `{"detail": "Tournament cannot be started"}`
+- 403: `{"detail": "Tournament can only be started by its creator"}`
+- 404: no tournament with that id.
+
 ## Live notifications (WebSocket)
 
 Connect once per tab to `/ws/notifications/` (same origin, so the `sessionid` cookie is sent

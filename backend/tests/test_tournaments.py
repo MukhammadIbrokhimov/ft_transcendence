@@ -1,0 +1,261 @@
+import pytest
+from django.test import Client
+
+from users.models import Tournament, TournamentParticipant, User
+from users.tournaments import first_round, join_tournament, round_sizes, start_tournament
+
+
+def make_players(count: int) -> list[User]:
+    players: list[User] = []
+    for i in range(count):
+        players.append(
+            User.objects.create_user(
+                username=f"player{i}", email=f"player{i}@abc.com", display_name=f"player{i}"
+            )
+        )
+    return players
+
+
+def make_tournament(players: list[User], size: int) -> Tournament:
+    tournament = Tournament.objects.create(
+        name="42 Cup",
+        number_of_players=size,
+    )
+    for player in players:
+        TournamentParticipant.objects.create(tournament=tournament, user=player)
+    return tournament
+
+
+def test_first_round_with_4_players() -> None:
+    assert first_round([10, 20, 30, 40]) == [(10, 20), (30, 40)]
+
+
+def test_first_round_with_8_players() -> None:
+    assert first_round([10, 20, 30, 40, 50, 60, 70, 80]) == [(10, 20), (30, 40), (50, 60), (70, 80)]
+
+
+def test_round_sizes_with_4_players() -> None:
+    assert round_sizes(4) == [2, 1]
+
+
+def test_round_sizes_with_8_players() -> None:
+    assert round_sizes(8) == [4, 2, 1]
+
+
+@pytest.mark.django_db
+def test_4_players_tournament() -> None:
+    players = make_players(4)
+    tournament = make_tournament(players, 4)
+    start_tournament(tournament)
+    tournament.refresh_from_db()
+
+    assert tournament.matches.count() == 3
+    assert tournament.state == Tournament.State.STARTED
+
+
+@pytest.mark.django_db
+def test_8_players_tournament() -> None:
+    players = make_players(8)
+    tournament = make_tournament(players, 8)
+    start_tournament(tournament)
+    tournament.refresh_from_db()
+
+    assert tournament.matches.count() == 7
+    assert tournament.state == Tournament.State.STARTED
+
+
+@pytest.mark.django_db
+def test_not_full_tournament_is_an_error() -> None:
+    players = make_players(3)
+    tournament = make_tournament(players, 4)
+
+    with pytest.raises(ValueError, match="Tournament is not full yet"):
+        start_tournament(tournament)
+    tournament.refresh_from_db()
+    assert tournament.state != Tournament.State.STARTED
+
+
+@pytest.mark.django_db
+def test_already_started_is_an_error() -> None:
+    players = make_players(4)
+    tournament = make_tournament(players, 4)
+    start_tournament(tournament)
+    tournament.refresh_from_db()
+    with pytest.raises(ValueError, match="Tournament cannot be started"):
+        start_tournament(tournament)
+    assert tournament.state == Tournament.State.STARTED
+
+
+@pytest.mark.django_db
+def test_first_round_order() -> None:
+    players = make_players(4)
+    tournament = make_tournament(players, 4)
+    start_tournament(tournament)
+
+    round_1 = tournament.matches.filter(round_number=1).order_by("id")
+    first_match = round_1[0]
+    second_match = round_1[1]
+    seat_1 = first_match.players.get(slot=1)
+    seat_2 = first_match.players.get(slot=2)
+
+    assert seat_1.user == players[0]
+    assert seat_2.user == players[1]
+
+    seat_1 = second_match.players.get(slot=1)
+    seat_2 = second_match.players.get(slot=2)
+
+    assert seat_1.user == players[2]
+    assert seat_2.user == players[3]
+
+
+@pytest.mark.django_db
+def test_join_adds_player() -> None:
+    player = make_players(1)[0]
+    tournament = make_tournament([], 4)
+    join_tournament(tournament, player)
+
+    assert tournament.participants.filter(user=player).exists()
+
+
+@pytest.mark.django_db
+def test_join_twice_is_an_error() -> None:
+    player = make_players(1)[0]
+    tournament = make_tournament([], 4)
+    join_tournament(tournament, player)
+
+    with pytest.raises(ValueError, match="You already joined this tournament"):
+        join_tournament(tournament, player)
+
+
+@pytest.mark.django_db
+def test_join_full_tournament_is_an_error() -> None:
+    players = make_players(5)
+    tournament = make_tournament(players[:4], 4)
+
+    with pytest.raises(ValueError, match="Tournament is full"):
+        join_tournament(tournament, players[4])
+    assert tournament.participants.count() == 4
+
+
+@pytest.mark.django_db
+def test_join_started_tournament_is_an_error() -> None:
+    players = make_players(5)
+    tournament = make_tournament(players[:4], 4)
+    start_tournament(tournament)
+
+    with pytest.raises(ValueError, match="Tournament cannot be joined"):
+        join_tournament(tournament, players[4])
+
+
+@pytest.mark.django_db
+def test_create_tournament(client: Client) -> None:
+    player = make_players(1)[0]
+    client.force_login(player)
+    r = client.post(
+        "/api/tournaments",
+        {"name": "42 cup", "number_of_players": 4},
+        content_type="application/json",
+    )
+    assert r.status_code == 201
+    assert r.json()["state"] == "open_registration"
+    assert len(r.json()["players"]) == 1
+    assert r.json()["players"][0]["username"] == player.username
+
+
+@pytest.mark.django_db
+def test_create_tournament_of_5_players_is_400(client: Client) -> None:
+    player = make_players(1)[0]
+    client.force_login(player)
+    r = client.post(
+        "/api/tournaments",
+        {"name": "42 cup", "number_of_players": 5},
+        content_type="application/json",
+    )
+
+    assert r.status_code == 400
+    assert r.json()["number_of_players"] == ["A tournament has 4 or 8 players."]
+
+
+@pytest.mark.django_db
+def test_join_endpoint(client: Client) -> None:
+    players = make_players(2)
+    tournament = make_tournament(players[:1], 4)
+    client.force_login(players[1])
+    r = client.post(f"/api/tournaments/{tournament.pk}/join")
+
+    assert r.status_code == 200
+    assert len(r.json()["players"]) == 2
+    assert r.json()["players"][1]["username"] == players[1].username
+
+
+@pytest.mark.django_db
+def test_join_full_is_400(client: Client) -> None:
+    players = make_players(5)
+    tournament = make_tournament(players[:4], 4)
+    client.force_login(players[4])
+    r = client.post(f"/api/tournaments/{tournament.pk}/join")
+
+    assert r.status_code == 400
+    assert r.json()["detail"] == "Tournament is full"
+    assert tournament.participants.count() == 4
+
+
+@pytest.mark.django_db
+def test_creator_can_start(client: Client) -> None:
+    players = make_players(4)
+    tournament = make_tournament(players, 4)
+    client.force_login(players[0])
+
+    r = client.post(f"/api/tournaments/{tournament.pk}/start")
+
+    assert r.status_code == 200
+    assert r.json()["state"] == "started"
+
+
+@pytest.mark.django_db
+def test_only_creator_can_start(client: Client) -> None:
+    players = make_players(4)
+    tournament = make_tournament(players, 4)
+    client.force_login(players[2])
+
+    r = client.post(f"/api/tournaments/{tournament.pk}/start")
+
+    assert r.status_code == 403
+    assert r.json()["detail"] == "Tournament can only be started by its creator"
+
+
+@pytest.mark.django_db
+def test_anonymous_cannot_create(client: Client) -> None:
+    r = client.post(
+        "/api/tournaments",
+        {"name": "42 cup", "number_of_players": 4},
+        content_type="application/json",
+    )
+    assert r.status_code == 403
+
+
+@pytest.mark.django_db
+def test_list_shows_only_open(client: Client) -> None:
+    players = make_players(6)
+    tournament1 = make_tournament(players[:4], 4)
+    tournament2 = make_tournament(players[4:6], 4)
+
+    start_tournament(tournament1)
+    tournament1.refresh_from_db()
+    client.force_login(players[0])
+    r = client.get("/api/tournaments")
+
+    assert len(r.json()) == 1
+    assert r.json()[0]["id"] == tournament2.pk
+
+
+@pytest.mark.django_db
+def test_detail(client: Client) -> None:
+    players = make_players(2)
+    tournament = make_tournament(players[:1], 4)
+    client.force_login(players[1])
+
+    r = client.get(f"/api/tournaments/{tournament.pk}")
+
+    assert r.status_code == 200
+    assert r.json()["name"] == "42 Cup"
