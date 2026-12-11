@@ -209,6 +209,14 @@ export interface components {
          * @enum {string}
          */
         EndReasonEnum: "score" | "forfeit";
+        Friend: {
+            readonly id: number;
+            /** @description Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only. */
+            username: string;
+            display_name: string;
+            readonly avatar: string;
+            readonly online: boolean;
+        };
         /**
          * @description * `single_player` - Single Player
          *     * `multiplayer` - Multiplayer
@@ -474,7 +482,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicUser"][];
+                    "application/json": components["schemas"]["Friend"][];
                 };
             };
         };

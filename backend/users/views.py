@@ -27,6 +27,7 @@ from users.friends import ordered_pair
 from users.models import Friendship, Match, MatchPlayer, PlayerStats, User
 from users.ranking import get_player_rank, ranked_player_stats
 from users.serializers import (
+    FriendSerializer,
     LeaderboardSerializer,
     LoginSerializer,
     MatchHistorySerializer,
@@ -220,7 +221,7 @@ def friend_view(request: Request, user_id: int) -> Response:
     )
 
 
-@extend_schema(responses={200: PublicUserSerializer(many=True)})
+@extend_schema(responses={200: FriendSerializer(many=True)})
 @api_view(["GET"])
 def friend_list_view(request: Request) -> Response:
     assert isinstance(request.user, User)
@@ -229,7 +230,7 @@ def friend_list_view(request: Request) -> Response:
         "user_1", "user_2"
     )
     friends = [f.user_2 if f.user_1_id == me.pk else f.user_1 for f in friendships]
-    return Response(PublicUserSerializer(friends, many=True).data)
+    return Response(FriendSerializer(friends, many=True).data)
 
 
 @extend_schema(responses={200: PlayerStatsSerializer})
