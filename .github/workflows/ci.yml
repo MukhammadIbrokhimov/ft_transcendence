@@ -138,7 +138,16 @@ jobs:
         run: make .env
 
       - name: Start backend
-        run: docker compose up -d --build --wait backend
+        run: |
+          for attempt in 1 2 3; do
+            if docker compose up -d --build --wait backend; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep "$((attempt * 5))"
+            fi
+          done
+          exit 1
 
       - name: Check generated API types
         run: make api-types-check
