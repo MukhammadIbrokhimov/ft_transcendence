@@ -12,6 +12,7 @@ from users.services import MatchParticipant, cancel_match, create_match, finish_
 from .matchmaking import MatchmakingQueue, WaitingPlayer
 from .messages import (
     MAX_INPUT_SEQ,
+    EndMessage,
     EndReason,
     ErrorMessage,
     MatchedMessage,
@@ -311,6 +312,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
                 end_reason = Match.EndReason.FORFEIT
                 winner_slot = 1 if result["winner"] == "left" else 2
 
+            message: EndMessage | ErrorMessage = result
             try:
                 await database_sync_to_async(finish_match)(
                     match_id,
@@ -321,28 +323,30 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
                 )
             except Exception:
                 logger.exception("Could not save result for match %s", match_id)
-                return
+                message = {"type": "error", "code": "match_save_failed"}
             finally:
                 if room.online_user_ids:
                     async with self.matchmaking_lock:
                         self.active_user_ids.difference_update(room.online_user_ids)
                         room.online_user_ids = ()
 
-            room.engine.game_over = True
-            room.finished = True
-            await room.stop()
+            if message["type"] == "end":
+                room.engine.game_over = True
+                room.finished = True
+                await room.stop()
 
             recipients = tuple(room.senders.items())
-            room.senders.clear()
-            room.connections.clear()
-            room.pending_result = None
+            if room.finished:
+                room.senders.clear()
+                room.connections.clear()
+                room.pending_result = None
 
             for channel_name, sender in recipients:
                 if not notify and channel_name == self.channel_name:
                     continue
 
                 try:
-                    await sender(result)
+                    await sender(message)
                 except OSError:
                     # The client connection is already closed.
                     continue
