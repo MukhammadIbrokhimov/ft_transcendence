@@ -41,6 +41,7 @@ jobs:
               - 'frontend/**'
               - 'infra/**'
               - 'docker-compose.yml'
+              - '.github/compose.ci.yml'
               - 'Makefile'
               - '**/Dockerfile'
               - '.env.example'
@@ -50,6 +51,7 @@ jobs:
               - 'frontend/**'
               - 'Makefile'
               - 'docker-compose.yml'
+              - '.github/compose.ci.yml'
               - '.env.example'
               - '.github/workflows/**'
 
@@ -59,7 +61,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17-alpine
+        image: public.ecr.aws/docker/library/postgres:17-alpine
         env:
           POSTGRES_DB: transcendence
           POSTGRES_USER: transcendence
@@ -116,6 +118,8 @@ jobs:
     needs: changes
     if: github.event_name == 'push' || needs.changes.outputs.api_types == 'true'
     runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILE: docker-compose.yml:.github/compose.ci.yml
 
     steps:
       - uses: actions/checkout@v7
@@ -164,6 +168,8 @@ jobs:
     needs: changes
     if: github.event_name == 'push' || needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILE: docker-compose.yml:.github/compose.ci.yml
     steps:
       - uses: actions/checkout@v7
       - name: Start services
