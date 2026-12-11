@@ -157,7 +157,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: make up
+      - name: Start services
+        run: |
+          for attempt in 1 2 3; do
+            if make up; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep "$((attempt * 5))"
+            fi
+          done
+          exit 1
       - run: make smoke
       - if: failure()
         run: docker compose logs --no-color
