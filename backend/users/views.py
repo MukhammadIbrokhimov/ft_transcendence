@@ -1,7 +1,12 @@
+import secrets
+
+from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.db.models import Prefetch, Q
-from django.shortcuts import get_object_or_404
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.http import require_GET
 from drf_spectacular.utils import (
     OpenApiParameter,
     extend_schema,
@@ -17,6 +22,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from notifications.service import notify_user
+from users import github
 from users.friends import ordered_pair
 from users.models import Friendship, Match, MatchPlayer, PlayerStats, User
 from users.ranking import get_player_rank, ranked_player_stats
@@ -86,6 +92,35 @@ def login_view(request: Request) -> Response:
         )
     login(request, user)
     return Response(UserSerializer(user).data)
+
+
+GITHUB_STATE = "github_oauth_state"
+
+
+@require_GET
+def github_login(request: HttpRequest) -> HttpResponse:
+    if not settings.GITHUB_CLIENT_ID:
+        return redirect("/?github_error=disabled")
+    state = secrets.token_urlsafe(32)
+    request.session[GITHUB_STATE] = state
+    return redirect(github.authorize_url(state))
+
+
+@require_GET
+def github_callback(request: HttpRequest) -> HttpResponse:
+    expected = request.session.pop(GITHUB_STATE, None)
+    state = request.GET.get("state", "")
+    code = request.GET.get("code", "")
+    if expected is None or not secrets.compare_digest(state, expected) or not code:
+        return redirect("/?github_error=state")
+    try:
+        user = github.user_for_github(github.fetch_user(github.exchange_code(code)))
+    except github.GitHubError as error:
+        return redirect(f"/?github_error={error}")
+    except (OSError, ValueError, KeyError):
+        return redirect("/?github_error=github")
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    return redirect("/")
 
 
 @extend_schema(request=None, responses={204: None})
