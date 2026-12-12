@@ -142,16 +142,7 @@ jobs:
         run: make .env
 
       - name: Start backend
-        run: |
-          for attempt in 1 2 3; do
-            if docker compose up -d --build --wait backend; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then
-              sleep "$((attempt * 5))"
-            fi
-          done
-          exit 1
+        run: docker compose up -d --build --wait backend
 
       - name: Check generated API types
         run: make api-types-check
@@ -172,17 +163,7 @@ jobs:
       COMPOSE_FILE: docker-compose.yml:.github/compose.ci.yml
     steps:
       - uses: actions/checkout@v7
-      - name: Start services
-        run: |
-          for attempt in 1 2 3; do
-            if make up; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then
-              sleep "$((attempt * 5))"
-            fi
-          done
-          exit 1
+      - run: make up
       - run: make smoke
       - if: failure()
         run: docker compose logs --no-color
