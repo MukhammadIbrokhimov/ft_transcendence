@@ -40,7 +40,10 @@
       "retrySave": "Reintentar guardado",
       "saving": "Guardando resultado…",
       "won": "Has ganado.",
-      "lost": "Has perdido."
+      "lost": "Has perdido.",
+      "local": "Juego local",
+      "localControls": "Izquierda: W/S — Derecha: ↑/↓",
+      "localFinished": "El juego local ha terminado."
     },
     "privacy": {
       "title": "Política de Privacidad",

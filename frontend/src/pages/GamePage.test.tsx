@@ -40,6 +40,40 @@ const snapshot = (sequence: number, x: number): GameSnapshot => ({
 
 afterEach(() => vi.restoreAllMocks());
 
+it("starts a local game and sends input for both paddles", () => {
+  const requestFrame = vi.fn<(callback: FrameRequestCallback) => number>().mockReturnValue(1);
+
+  vi.stubGlobal("WebSocket", TestSocket);
+  vi.stubGlobal("requestAnimationFrame", requestFrame);
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+
+  render(<GamePage />);
+
+  fireEvent.click(screen.getByRole("button", { name: "Local game" }));
+
+  const socket = TestSocket.last;
+  act(() => socket.onopen?.());
+
+  expect(JSON.parse(socket.send.mock.calls[0][0])).toEqual({
+    type: "join",
+    mode: "local",
+  });
+
+  const state = snapshot(0, 100).state;
+
+  act(() => socket.receive({ type: "state", state }));
+
+  expect(screen.getByRole("status")).toHaveTextContent("Left: W/S — Right: ↑/↓");
+
+  fireEvent.keyDown(window, { key: "w", code: "KeyW" });
+  fireEvent.keyDown(window, { key: "ArrowDown", code: "ArrowDown" });
+
+  expect(socket.send.mock.calls.slice(1).map(([data]) => JSON.parse(data))).toEqual([
+    { type: "input", left: -1, right: 0 },
+    { type: "input", left: -1, right: 1 },
+  ]);
+});
+
 it("plays ordered snapshots and sends sequenced input on the assigned side", () => {
   const requestFrame = vi.fn<(callback: FrameRequestCallback) => number>().mockReturnValue(1);
   const cancelFrame = vi.fn();
