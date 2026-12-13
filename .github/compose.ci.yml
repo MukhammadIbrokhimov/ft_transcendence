@@ -1,0 +1,6 @@
+# Use the official Amazon ECR mirrors for the database images in CI.
+services:
+  db:
+    image: public.ecr.aws/docker/library/postgres:17-alpine
+  redis:
+    image: public.ecr.aws/docker/library/redis:7-alpine

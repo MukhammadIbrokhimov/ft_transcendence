@@ -4,28 +4,101 @@ import { signupSchema } from "../validation/authSchemas";
 import type { SignupFormData } from "../validation/authSchemas";
 import FormField from "../components/forms/FormField";
 import { useTranslation } from "react-i18next";
+import { useAuth } from "../auth/useAuth";
+import { useNavigate, Link } from "react-router";
+import { ApiError } from "../api/client";
+
+const backendErrorTranslations: Record<string, string> = {
+  "A user with that display name already exists.": "validation.displayNameExists",
+  "A user with that username already exists.": "validation.usernameExists",
+  "A user with that email already exists": "validation.emailExists",
+  "This password is too common.": "validation.passwordCommon",
+};
 
 const SignupPage = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { signup, isSigningUp } = useAuth();
+  const navigate = useNavigate();
 
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm<SignupFormData>({
     resolver: zodResolver(signupSchema),
   });
 
-  const onSubmit = () => {};
+  const onSubmit = async (data: SignupFormData) => {
+    try {
+      const signupData = {
+        username: data.username,
+        email: data.email,
+        password: data.password,
+        display_name: data.display_name,
+      };
+
+      await signup(signupData);
+      navigate("/profile", { replace: true });
+    } catch (error) {
+      if (error instanceof ApiError && error.data) {
+        const backendErrors = error.data as Record<string, unknown>;
+
+        Object.entries(backendErrors).forEach(([field, value]) => {
+          const messages = Array.isArray(value)
+            ? value.filter((message): message is string => typeof message === "string")
+            : typeof value === "string"
+              ? [value]
+              : [];
+
+          const normalizedMessages = messages.map(
+            (message) => backendErrorTranslations[message] ?? message,
+          );
+
+          const message = normalizedMessages.length
+            ? normalizedMessages.join("\n")
+            : "validation.genericError";
+
+          if (["username", "email", "password", "display_name"].includes(field)) {
+            setError(field as keyof SignupFormData, {
+              type: "server",
+              message,
+            });
+          } else {
+            setError("root.server", {
+              type: "server",
+              message,
+            });
+          }
+        });
+      } else {
+        setError("root.server", {
+          type: "server",
+          message: "validation.genericError",
+        });
+      }
+    }
+  };
+
+  const rootServerMessage = errors.root?.server?.message;
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen gap-4 bg-background">
       <h1 className="text-2xl font-bold text-text">{t("signup.title")}</h1>
+
       <form
         noValidate
         onSubmit={handleSubmit(onSubmit)}
         className="w-full max-w-sm space-y-4 bg-surface p-6 rounded-lg shadow-md"
       >
+        <FormField<SignupFormData>
+          name="display_name"
+          label={t("signup.displayName")}
+          type="text"
+          register={register}
+          error={errors.display_name?.message}
+        />
+
         <FormField<SignupFormData>
           name="username"
           label={t("signup.username")}
@@ -33,6 +106,7 @@ const SignupPage = () => {
           register={register}
           error={errors.username?.message}
         />
+
         <FormField<SignupFormData>
           name="email"
           label={t("signup.email")}
@@ -40,6 +114,7 @@ const SignupPage = () => {
           register={register}
           error={errors.email?.message}
         />
+
         <FormField<SignupFormData>
           name="password"
           label={t("signup.password")}
@@ -47,6 +122,7 @@ const SignupPage = () => {
           register={register}
           error={errors.password?.message}
         />
+
         <FormField<SignupFormData>
           name="confirmPassword"
           label={t("signup.confirmPassword")}
@@ -54,12 +130,27 @@ const SignupPage = () => {
           register={register}
           error={errors.confirmPassword?.message}
         />
+
+        {rootServerMessage && (
+          <p className="text-sm text-red-500">
+            {i18n.exists(rootServerMessage) ? t(rootServerMessage) : rootServerMessage}
+          </p>
+        )}
+
         <button
           type="submit"
-          className="w-full bg-primary text-background py-2 px-4 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+          disabled={isSigningUp}
+          className="w-full bg-primary text-background py-2 px-4 rounded-md focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {t("signup.signup")}
+          {isSigningUp ? t("common.loading") : t("signup.signup")}
         </button>
+
+        <p className="text-sm text-text-muted">
+          {t("signup.alreadyHaveAccount")}{" "}
+          <Link to="/login" className="text-primary hover:underline">
+            {t("signup.login")}
+          </Link>
+        </p>
       </form>
     </div>
   );

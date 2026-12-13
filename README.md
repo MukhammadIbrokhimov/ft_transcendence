@@ -92,7 +92,7 @@ _TODO (SCRUM-27): features with owner per feature._
 
 - Send `{"type":"join","mode":"online"}` on the authenticated `/ws/game/` WebSocket to join the first-come, first-served queue. The server sends `waiting` while queued and `matched` with `side` (`left` or `right`) when paired. A failed pairing can send `waiting` again.
 - Every `input` requires `left` and `right` integers (`-1`, `0`, or `1`). Put your direction in the field for your assigned side, for example `{"type":"input","left":0,"right":1,"input_seq":0}` for the right player. Once a player starts numbering inputs, the server accepts only strictly increasing safe nonnegative `input_seq` values from that player.
-- Online `state` messages have a `state_seq` starting at `0` and `input_ack` with the last sequence applied for each side (`null` until its first numbered input). The browser interpolates states about 50 ms behind the received stream. Send `{"type":"leave"}` to leave or forfeit. The server sends `end` at match end or `error` (`already_queued`, `already_in_match`) on duplicate joins.
+- Online `state` messages have a `state_seq` starting at `0` and `input_ack` with the latest input sequence applied per side (`null` until numbered input arrives). The browser buffers about 50 ms for interpolation. Send `{"type":"leave"}` to leave or forfeit, or to retry saving after a `match_save_failed` error. The server sends `end` after a successful save. Duplicate joins receive `already_queued` or `already_in_match` errors.
 - Queues and active game rooms are held in memory and require one backend instance with one Uvicorn worker.
 
 ## Modules

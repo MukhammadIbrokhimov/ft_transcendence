@@ -3,7 +3,8 @@
     "home": "خانه",
     "title": "برنامه ترانسندنس",
     "login": "درون‌شد",
-    "language": "زبان"
+    "language": "زبان",
+    "logout": "برون‌شد"
   },
   "footer": {
     "copyright": "© 2026 Pong. همه هوده‌ها نگاه داشته شده است.",
@@ -35,6 +36,9 @@
       "rightControls": "شما در سمت راست بازی می‌کنید. برای حرکت از کلیدهای ↑ و ↓ یا W و S استفاده کنید.",
       "already_queued": "حساب شما از قبل در صف است.",
       "already_in_match": "حساب شما از قبل در یک بازی است.",
+      "match_save_failed": "ذخیرهٔ نتیجهٔ بازی ممکن نشد.",
+      "retrySave": "تلاش دوباره برای ذخیره",
+      "saving": "در حال ذخیرهٔ نتیجه…",
       "won": "شما برنده شدید.",
       "lost": "شما باختید."
     },
@@ -66,13 +70,18 @@
   },
   "signup": {
     "title": "نام‌نویسی",
+    "displayName": "نام نمایشی",
     "username": "نام کاربری",
     "email": "ایمیل",
     "password": "گذرواژه",
     "confirmPassword": "پذیرش گذرواژه",
-    "signup": "پیوستن"
+    "signup": "پیوستن",
+    "alreadyHaveAccount": "از پیش پروندهٔ کاربری دارید؟",
+    "login": "درون‌شد"
   },
   "validation": {
+    "displayNameRequired": "نام نمایشی نیاز است",
+    "displayNameMaxLength": "نام نمایشی نباید بیشتر از 150 نویسه باشد",
     "usernameRequired": "نام کاربری نیاز است",
     "usernameMaxLength": "نام کاربری باید دست بالا ۱۵۰ نویسه باشد",
     "usernameInvalid": "نام کاربری تنها می‌تواند دارای واج، شماره و _@.+- باشد",
@@ -85,6 +94,20 @@
     "confirmPasswordMinLength": "پذیرش گذرواژه باید دست کم ۸ نویسه باشد",
     "confirmPasswordMaxLength": "پذیرش گذرواژه باید دست بالا ۱۲۸ نویسه باشد",
     "passwordMismatch": "گذرواژه و پذیرش گذرواژه همخوانی ندارند",
-    "passwordNumeric": "گذرواژه نمی‌تواند تنها شماره باشد"
+    "passwordNumeric": "گذرواژه نمی‌تواند تنها شماره باشد",
+    "genericError": "مشکلی پیش آمد. لطفاً دوباره تلاش کنید.",
+    "displayNameExists": "این نام نمایشی  پیش‌تر گرفته شده است",
+    "usernameExists": "این نام کاربری  پیش‌تر گرفته شده است",
+    "emailExists": "این ایمیل  پیش‌تر گرفته شده است",
+    "passwordCommon": "این گذرواژه بسیار به کار رفته است",
+    "invalidCredentials": "ایمیل یا گذرواژه نادرست است."
+  },
+  "common": {
+    "loading": "در حال بارگذاری...",
+    "retry": "تلاش دوباره"
+  },
+  "auth": {
+    "checkingAuthentication": "در حال راستی‌آزمایی...",
+    "authenticationError": "تأیید نشست شما ممکن نشد. اتصال خود را بررسی و دوباره تلاش کنید."
   }
 }

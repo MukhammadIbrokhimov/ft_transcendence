@@ -1,12 +1,24 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { AuthProvider } from "../../auth/AuthContext";
 import i18n from "../../i18n";
 import { routes } from "../../router";
 
+vi.mock("../../api/auth", () => ({
+  getCurrentUser: vi.fn().mockResolvedValue(null),
+  login: vi.fn(),
+  logout: vi.fn(),
+  signup: vi.fn(),
+}));
+
 const renderAt = (path: string) =>
-  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />);
+  render(
+    <AuthProvider>
+      <RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />
+    </AuthProvider>,
+  );
 
 describe("MainLayout", () => {
   afterEach(async () => {

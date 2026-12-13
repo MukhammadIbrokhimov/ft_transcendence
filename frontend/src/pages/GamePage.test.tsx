@@ -135,6 +135,58 @@ it.each([
   expect(screen.getByRole("button", { name: "Find an opponent" })).toBeEnabled();
 });
 
+it("keeps the match connection open to retry saving the result", () => {
+  const requestFrame = vi.fn<(callback: FrameRequestCallback) => number>().mockReturnValue(1);
+  const cancelFrame = vi.fn();
+  vi.stubGlobal("WebSocket", TestSocket);
+  vi.stubGlobal("requestAnimationFrame", requestFrame);
+  vi.stubGlobal("cancelAnimationFrame", cancelFrame);
+
+  render(<GamePage />);
+  fireEvent.click(screen.getByRole("button", { name: "Find an opponent" }));
+  const socket = TestSocket.last;
+  act(() => socket.onopen?.());
+  act(() => {
+    socket.receive({ type: "matched", side: "left" });
+    socket.receive(snapshot(0, 100));
+  });
+  const renderFrame = requestFrame.mock.lastCall?.[0];
+  act(() => renderFrame?.(performance.now()));
+  expect(screen.getByTestId("pong-ball")).toHaveStyle({ left: "12.5%" });
+  socket.send.mockClear();
+
+  const saveFailed = { type: "error", code: "match_save_failed" };
+  act(() => {
+    socket.receive(saveFailed);
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    socket.receive(snapshot(1, 200));
+    renderFrame?.(performance.now() + 100);
+  });
+
+  expect(screen.getByRole("status")).toHaveTextContent("The match result could not be saved.");
+  expect(screen.getByTestId("pong-ball")).toHaveStyle({ left: "12.5%" });
+  expect(cancelFrame).toHaveBeenCalled();
+  expect(socket.close).not.toHaveBeenCalled();
+  expect(socket.send).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Retry save" }));
+  expect(screen.getByRole("button", { name: "Saving result…" })).toBeDisabled();
+  expect(socket.send).toHaveBeenLastCalledWith(JSON.stringify({ type: "leave" }));
+  expect(socket.close).not.toHaveBeenCalled();
+
+  act(() => socket.receive(saveFailed));
+  fireEvent.click(screen.getByRole("button", { name: "Retry save" }));
+  expect(socket.send).toHaveBeenCalledTimes(2);
+  expect(socket.send).toHaveBeenLastCalledWith(JSON.stringify({ type: "leave" }));
+  expect(socket.close).not.toHaveBeenCalled();
+
+  act(() => socket.receive({ type: "end", winner: "left", score: { left: 5, right: 2 } }));
+  expect(screen.getByRole("status")).toHaveTextContent("You won.");
+  expect(screen.getByText("5 – 2")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Find an opponent" })).toBeEnabled();
+  expect(socket.close).toHaveBeenCalledOnce();
+});
+
 it("preserves typing and shortcuts while releasing held Pong keys", () => {
   vi.stubGlobal("WebSocket", TestSocket);
   vi.stubGlobal("requestAnimationFrame", vi.fn().mockReturnValue(1));

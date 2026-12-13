@@ -3,7 +3,8 @@
     "home": "الرئيسية",
     "title": "تطبيق ترانسندنس",
     "login": "تسجيل الدخول",
-    "language": "اللغة"
+    "language": "اللغة",
+    "logout": "تسجيل الخروج"
   },
   "footer": {
     "copyright": "© 2026 Pong. جميع الحقوق محفوظة.",
@@ -35,6 +36,9 @@
       "rightControls": "أنت تلعب على اليمين. حرّك المضرب باستخدام ↑ و↓ أو W وS.",
       "already_queued": "حسابك موجود بالفعل في قائمة الانتظار.",
       "already_in_match": "حسابك يشارك بالفعل في مباراة.",
+      "match_save_failed": "تعذّر حفظ نتيجة المباراة.",
+      "retrySave": "إعادة محاولة الحفظ",
+      "saving": "جارٍ حفظ النتيجة…",
       "won": "لقد فزت.",
       "lost": "لقد خسرت."
     },
@@ -66,13 +70,18 @@
   },
   "signup": {
     "title": "التسجيل",
+    "displayName": "الاسم المعروض",
     "username": "اسم المستخدم",
     "email": "البريد الإلكتروني",
     "password": "كلمة المرور",
     "confirmPassword": "تأكيد كلمة المرور",
-    "signup": "التسجيل"
+    "signup": "التسجيل",
+    "alreadyHaveAccount": "هل لديك حساب بالفعل؟",
+    "login": "تسجيل الدخول"
   },
   "validation": {
+    "displayNameRequired": " الاسم المعروض مطلوب",
+    "displayNameMaxLength": "يجب ألا يزيد الاسم المعروض عن 150 حرفًا",
     "usernameRequired": "اسم المستخدم مطلوب",
     "usernameMaxLength": "يجب ألا يزيد اسم المستخدم عن 150 حرفًا",
     "usernameInvalid": "اسم المستخدم يحتوي على أحرف غير صالحة",
@@ -84,6 +93,20 @@
     "confirmPasswordMinLength": "يجب أن تكون كلمة المرور المؤكدة على الأقل 8 أحرف",
     "confirmPasswordMaxLength": "يجب ألا تزيد كلمة المرور المؤكدة عن 128 حرفًا",
     "passwordMismatch": "كلمتا المرور غير متطابقتين",
-    "passwordNumeric": "كلمة المرور لا يمكن أن تكون أرقامًا فقط"
+    "passwordNumeric": "كلمة المرور لا يمكن أن تكون أرقامًا فقط",
+    "genericError": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
+    "displayNameExists": "اسم العرض هذا مستخدم بالفعل",
+    "usernameExists": "اسم المستخدم هذا مستخدم بالفعل",
+    "emailExists": "البريد الإلكتروني هذا مستخدم بالفعل",
+    "passwordCommon": "كلمة المرور شائعة جدًا",
+    "invalidCredentials": "البريد الإلكتروني أو كلمة المرور غير صالحين."
+  },
+  "common": {
+    "loading": "جارٍ التحميل...",
+    "retry": "إعادة المحاولة"
+  },
+  "auth": {
+    "checkingAuthentication": "جارٍ التحقق من المصادقة...",
+    "authenticationError": "تعذّر التحقق من جلستك. تحقّق من اتصالك وحاول مرة أخرى."
   }
 }

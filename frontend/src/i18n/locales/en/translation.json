@@ -3,7 +3,8 @@
     "home": "Home",
     "title": "Transcendence App",
     "login": "Login",
-    "language": "Language"
+    "language": "Language",
+    "logout": "Logout"
   },
   "footer": {
     "copyright": "© 2026 Pong. All rights reserved.",
@@ -35,6 +36,9 @@
       "rightControls": "You play on the right. Move with ↑ and ↓ or W and S.",
       "already_queued": "Your account is already in the queue.",
       "already_in_match": "Your account is already playing a match.",
+      "match_save_failed": "The match result could not be saved.",
+      "retrySave": "Retry save",
+      "saving": "Saving result…",
       "won": "You won.",
       "lost": "You lost."
     },
@@ -66,13 +70,18 @@
   },
   "signup": {
     "title": "Signup",
+    "displayName": "Display Name",
     "username": "Username",
     "email": "Email",
     "password": "Password",
     "confirmPassword": "Confirm Password",
-    "signup": "Signup"
+    "signup": "Signup",
+    "alreadyHaveAccount": "Already have an account?",
+    "login": "Login"
   },
   "validation": {
+    "displayNameRequired": "Display Name is required",
+    "displayNameMaxLength": "Display Name must be at most 150 characters",
     "usernameRequired": "Username is required",
     "usernameMaxLength": "Username must be at most 150 characters",
     "usernameInvalid": "Username can only contain letters, numbers, and the following characters: _@.+-",
@@ -84,6 +93,20 @@
     "confirmPasswordMinLength": "Confirm Password must be at least 8 characters",
     "confirmPasswordMaxLength": "Confirm Password must be at most 128 characters",
     "passwordMismatch": "Passwords do not match",
-    "passwordNumeric": "Password cannot contain only numbers"
+    "passwordNumeric": "Password cannot contain only numbers",
+    "genericError": "Something went wrong. Please try again.",
+    "displayNameExists": "This display name is already taken",
+    "usernameExists": "This username is already taken",
+    "emailExists": "This email is already taken",
+    "passwordCommon": "Password is too common",
+    "invalidCredentials": "Invalid email or password."
+  },
+  "common": {
+    "loading": "Loading...",
+    "retry": "Retry"
+  },
+  "auth": {
+    "checkingAuthentication": "Checking authentication...",
+    "authenticationError": "Couldn't verify your session. Check your connection and try again."
   }
 }
