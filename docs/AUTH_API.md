@@ -97,6 +97,25 @@ No body. Needs the `X-CSRFToken` header.
 - 200: the logged-in user.
 - 204: not logged in (no body).
 
+### GitHub login
+
+Not a `fetch`: the browser has to **navigate** there (GitHub shows its own page).
+
+    <a href="/api/auth/github/login">Log in with GitHub</a>
+
+After GitHub, the user lands back on our site:
+
+- `/`: logged in. Call `GET /api/auth/me` as usual.
+- `/?github_error=<code>`: not logged in. Codes:
+  - `state`: the login link was reused or didn't start on our site. Try again.
+  - `email_taken`: an account with that email already exists. Log in with the password.
+  - `no_email`: the GitHub account has no verified email.
+  - `github`: GitHub didn't answer. Try again later.
+  - `disabled`: GitHub login isn't configured on this server.
+
+The first GitHub login creates the account (username = GitHub login, plus a number if it's
+taken). Later logins find it by GitHub id. GitHub users have no password.
+
 ## Profile
 
 ### `PATCH /api/users/me`

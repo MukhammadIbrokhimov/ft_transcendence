@@ -1,12 +1,14 @@
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable
-from contextlib import suppress
 
 from game_engine.engine import GameEngine
 from game_engine.state import GameState, Player
 
 from .loop import run_game_loop
-from .messages import InputAck, ServerMessage
+from .messages import EndMessage, InputAck, ServerMessage
+
+logger = logging.getLogger(__name__)
 
 
 class GameRoom:
@@ -22,9 +24,10 @@ class GameRoom:
         self.input_ack: InputAck = {"left": None, "right": None}
         self.connections: set[str] = set()
         self.loop_task: asyncio.Task[None] | None = None
+        self._stop_requested = False
         self.match_id: int | None = None
         self.finished = False
-        self.finishing = False
+        self.pending_result: EndMessage | None = None
         self.finish_lock = asyncio.Lock()
 
     def set_inputs(self, left: int, right: int) -> None:
@@ -52,7 +55,10 @@ class GameRoom:
         return self.left_input, self.right_input
 
     def has_players(self) -> bool:
-        return not self.finishing and len(self.connections) >= self.required_players
+        return self.pending_result is None and len(self.connections) >= self.required_players
+
+    def _should_run(self) -> bool:
+        return not self._stop_requested and self.has_players()
 
     def start(
         self,
@@ -64,14 +70,24 @@ class GameRoom:
         if not self.has_players() or self.engine.game_over or self.finished:
             return
 
-        self.loop_task = asyncio.create_task(
+        self._stop_requested = False
+        task = asyncio.create_task(
             run_game_loop(
                 engine=self.engine,
                 get_inputs=self.get_inputs,
                 broadcast=broadcast,
-                has_players=self.has_players,
+                has_players=self._should_run,
             )
         )
+        self.loop_task = task
+        task.add_done_callback(self._loop_done)
+
+    def _loop_done(self, task: asyncio.Task[None]) -> None:
+        if self.loop_task is task:
+            self.loop_task = None
+
+        if not task.cancelled() and (error := task.exception()) is not None:
+            logger.error("Game loop failed for match %s", self.match_id, exc_info=error)
 
     async def stop(self) -> None:
         task = self.loop_task
@@ -79,14 +95,11 @@ class GameRoom:
         if task is None:
             return
 
+        self._stop_requested = True
         if task is asyncio.current_task():
-            self.loop_task = None
             return
 
-        task.cancel()
+        if not task.done() and not task.cancelling():
+            task.cancel()
 
-        try:
-            with suppress(asyncio.CancelledError):
-                await task
-        finally:
-            self.loop_task = None
+        await asyncio.wait((task,))

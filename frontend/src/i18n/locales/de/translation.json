@@ -36,6 +36,9 @@
       "rightControls": "Du spielst rechts. Bewege den Schläger mit ↑ und ↓ oder W und S.",
       "already_queued": "Dein Konto ist bereits in der Warteschlange.",
       "already_in_match": "Dein Konto spielt bereits ein Match.",
+      "match_save_failed": "Das Matchergebnis konnte nicht gespeichert werden.",
+      "retrySave": "Erneut speichern",
+      "saving": "Ergebnis wird gespeichert…",
       "won": "Du hast gewonnen.",
       "lost": "Du hast verloren."
     },

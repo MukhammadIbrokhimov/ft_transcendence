@@ -54,10 +54,12 @@ const GameBoard = ({ state, label }: { state: GameState | undefined; label: stri
 
 const GamePage = () => {
   const { t } = useTranslation();
-  const { status, gameState, join, leave } = useOnlinePong();
+  const { status, gameState, join, leave, retrySave } = useOnlinePong();
   const canLeave = ["connecting", "waiting", "playing"].includes(status.type);
   const score = status.type === "finished" ? status.score : gameState?.score;
 
+  let actionLabel = t(canLeave ? "pages.game.leave" : "pages.game.join");
+  let onAction = canLeave ? leave : join;
   let statusText = "";
   switch (status.type) {
     case "connecting":
@@ -71,6 +73,14 @@ const GamePage = () => {
     case "error":
       statusText = t(`pages.game.${status.code}`);
       break;
+    case "saveFailed":
+      actionLabel = t("pages.game.retrySave");
+      onAction = retrySave;
+      statusText = t("pages.game.match_save_failed");
+      break;
+    case "saving":
+      actionLabel = t("pages.game.saving");
+      break;
     case "finished":
       statusText = t(status.won ? "pages.game.won" : "pages.game.lost");
       break;
@@ -81,11 +91,12 @@ const GamePage = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{t("pages.game.title")}</h1>
         <button
-          className="rounded border border-border bg-primary px-4 py-2 font-semibold text-background"
-          onClick={canLeave ? leave : join}
+          className="rounded border border-border bg-primary px-4 py-2 font-semibold text-background disabled:opacity-60"
+          disabled={status.type === "saving"}
+          onClick={onAction}
           type="button"
         >
-          {t(canLeave ? "pages.game.leave" : "pages.game.join")}
+          {actionLabel}
         </button>
       </div>
       <p className="text-text-muted" role="status">

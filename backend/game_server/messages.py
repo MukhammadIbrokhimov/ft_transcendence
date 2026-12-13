@@ -35,7 +35,7 @@ class MatchedMessage(TypedDict):
 
 class ErrorMessage(TypedDict):
     type: Literal["error"]
-    code: Literal["already_queued", "already_in_match"]
+    code: Literal["already_queued", "already_in_match", "match_save_failed"]
 
 
 class InputAck(TypedDict):
