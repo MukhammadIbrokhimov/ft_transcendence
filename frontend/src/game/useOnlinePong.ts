@@ -5,7 +5,7 @@ import type { GameSnapshot, GameState, PlayerSide } from "./interpolation";
 type QueueError = "already_queued" | "already_in_match";
 
 type MatchStatus =
-  | { type: "idle" | "connecting" | "waiting" | "disconnected" }
+  | { type: "idle" | "connecting" | "waiting" | "disconnected" | "saving" | "saveFailed" }
   | { type: "playing"; side: PlayerSide }
   | { type: "error"; code: QueueError }
   | { type: "finished"; score: GameState["score"]; won: boolean };
@@ -13,7 +13,7 @@ type MatchStatus =
 type ServerMessage =
   | { type: "waiting" }
   | { type: "matched"; side: PlayerSide }
-  | { type: "error"; code: QueueError }
+  | { type: "error"; code: QueueError | "match_save_failed" }
   | { type: "end"; winner: PlayerSide; score: GameState["score"] }
   | GameSnapshot;
 
@@ -187,8 +187,12 @@ export const useOnlinePong = () => {
           }
           break;
         case "error":
-          connection.current = null;
           buffer.current = null;
+          if (message.code === "match_save_failed") {
+            setStatus({ type: "saveFailed" });
+            break;
+          }
+          connection.current = null;
           setGameState(undefined);
           socket.close();
           setStatus({ type: "error", code: message.code });
@@ -215,5 +219,13 @@ export const useOnlinePong = () => {
     setStatus({ type: "idle" });
   };
 
-  return { status, gameState, join, leave };
+  const retrySave = () => {
+    const socket = connection.current;
+    if (status.type !== "saveFailed" || socket?.readyState !== WebSocket.OPEN) return;
+
+    socket.send(JSON.stringify({ type: "leave" }));
+    setStatus({ type: "saving" });
+  };
+
+  return { status, gameState, join, leave, retrySave };
 };

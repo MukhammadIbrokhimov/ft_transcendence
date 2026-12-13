@@ -6,6 +6,7 @@ from typing import cast
 import pytest
 from asgiref.testing import ApplicationCommunicator
 from django.contrib.auth.models import AnonymousUser
+from django.db import OperationalError
 from django.test import override_settings
 
 from game_engine.state import Player
@@ -13,6 +14,7 @@ from game_server.consumer import GameConsumer
 from game_server.matchmaking import MatchmakingQueue
 from game_server.messages import MAX_INPUT_SEQ, InputAck, ServerMessage, StateMessage
 from users.models import Match, PlayerStats, User
+from users.services import finish_match
 
 
 @pytest.fixture
@@ -179,6 +181,63 @@ def test_game_win_is_saved(player: User) -> None:
     assert participants[0].is_winner is True
     assert participants[1].is_winner is False
     assert participants[0].score > participants[1].score
+
+
+@override_settings(
+    CHANNEL_LAYERS={
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer",
+        }
+    }
+)
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("closed_during", ["state", "end"])
+def test_local_win_survives_closed_socket_during_finish(
+    player: User,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    closed_during: str,
+) -> None:
+    loop_errors: list[dict[str, object]] = []
+
+    async def run() -> None:
+        loop = asyncio.get_running_loop()
+        loop.set_exception_handler(lambda _loop, context: loop_errors.append(context))
+        consumer, socket = await connect_player(player)
+        send_json = consumer.send_json
+        closing_send = asyncio.Event()
+
+        async def send_with_disconnect(message: ServerMessage) -> None:
+            terminal_state = message["type"] == "state" and message["state"]["game_over"]
+            if message["type"] == closed_during and (terminal_state or closed_during == "end"):
+                await socket.send_input({"type": "websocket.disconnect", "code": 1006})
+                closing_send.set()
+                raise OSError(f"Socket closed during the final {closed_during} send")
+            await send_json(message)
+
+        monkeypatch.setattr(consumer, "send_json", send_with_disconnect)
+        await join_game(socket)
+
+        while consumer.room.engine.score.get_winner() is None:
+            consumer.room.engine.score.add_point("left")
+
+        async with asyncio.timeout(3):
+            await closing_send.wait()
+            await socket.future
+
+        assert consumer.room.finished
+        assert not consumer.room.connections
+        assert not consumer.room.senders
+        assert consumer.room.loop_task is None
+
+    asyncio.run(run())
+
+    assert not loop_errors
+    assert not any(entry.name == "game_server.room" for entry in caplog.records)
+    match = Match.objects.get()
+    assert match.status == Match.Status.FINISHED
+    assert match.end_reason == Match.EndReason.SCORE
+    assert match.players.get(is_winner=True).user == player
 
 
 @override_settings(
@@ -861,37 +920,93 @@ def test_online_match_blocks_other_tab_until_finished(
 )
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.usefixtures("isolated_matchmaking")
-def test_online_finish_failure_releases_players(
+@pytest.mark.parametrize("retry_with_disconnect", [False, True], ids=["leave", "disconnect"])
+def test_online_finish_failure_preserves_result_for_retry(
     player: User,
     opponent: User,
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    retry_with_disconnect: bool,
 ) -> None:
-    def fail_finish_match(*args: object, **kwargs: object) -> None:
-        raise RuntimeError("database unavailable")
-
     async def run() -> None:
+        loop = asyncio.get_running_loop()
+        first_save_started = asyncio.Event()
+        attempts: list[tuple[str, int | None]] = []
+
+        def finish_after_transient_failure(
+            match_id: int,
+            score1: int,
+            score2: int,
+            end_reason: str,
+            winner_slot: int | None = None,
+        ) -> Match:
+            attempts.append((end_reason, winner_slot))
+            if len(attempts) == 1:
+                loop.call_soon_threadsafe(first_save_started.set)
+                raise OperationalError("Temporary match save failure")
+            return finish_match(match_id, score1, score2, end_reason, winner_slot)
+
+        monkeypatch.setattr("game_server.consumer.finish_match", finish_after_transient_failure)
         left, left_socket = await connect_player(player)
-        _, right_socket = await connect_player(opponent)
+        right, right_socket = await connect_player(opponent)
         join_message: dict[str, object] = {"type": "join", "mode": "online"}
 
         await send_message(left_socket, join_message)
-        await left_socket.receive_output()
+        response = await left_socket.receive_output()
+        assert json.loads(response["text"]) == {"type": "waiting"}
         await send_message(right_socket, join_message)
-        await left_socket.receive_output()
-        await right_socket.receive_output()
+        response = await left_socket.receive_output()
+        assert json.loads(response["text"]) == {"type": "matched", "side": "left"}
+        response = await right_socket.receive_output()
+        assert json.loads(response["text"]) == {"type": "matched", "side": "right"}
+        room = left.room
+        assert room is right.room and room.match_id is not None
         assert GameConsumer.active_user_ids == {player.pk, opponent.pk}
 
-        with monkeypatch.context() as patch:
-            patch.setattr("game_server.consumer.finish_match", fail_finish_match)
-            with pytest.raises(RuntimeError):
-                await left.finish_room("right", "forfeit", notify=False)
-
+        await send_message(left_socket, {"type": "leave"})
+        async with asyncio.timeout(3):
+            await first_save_started.wait()
+            async with room.finish_lock:
+                assert room.pending_result is not None
+                assert not room.finished
+        assert not left_socket.future.done()
         assert not GameConsumer.active_user_ids
+        assert attempts == [(Match.EndReason.FORFEIT, 2)]
+        match = await Match.objects.aget(pk=room.match_id)
+        assert match.status == Match.Status.IN_PROGRESS
+        assert not await PlayerStats.objects.aexists()
 
-        await disconnect_player(right_socket)
+        # A later departure by the other player must preserve the first result.
+        if retry_with_disconnect:
+            await disconnect_player(right_socket)
+        else:
+            await send_message(right_socket, {"type": "leave"})
+
+        end = await receive_end(left_socket)
+        assert end["winner"] == "right"
+        assert end["reason"] == "forfeit"
+        if not retry_with_disconnect:
+            assert await receive_end(right_socket) == end
+            await disconnect_player(right_socket)
+
         await disconnect_player(left_socket)
+        assert room.finished
+        assert room.loop_task is None
+        assert attempts == [(Match.EndReason.FORFEIT, 2)] * 2
 
     asyncio.run(run())
+    assert any(
+        entry.exc_info is not None and isinstance(entry.exc_info[1], OperationalError)
+        for entry in caplog.records
+    )
+    match = Match.objects.get()
+    assert match.status == Match.Status.FINISHED
+    assert match.end_reason == Match.EndReason.FORFEIT
+    assert match.players.get(is_winner=True).user == opponent
+    winner_stats = PlayerStats.objects.get(user=opponent)
+    loser_stats = PlayerStats.objects.get(user=player)
+    assert (winner_stats.wins, winner_stats.losses) == (1, 0)
+    assert (loser_stats.wins, loser_stats.losses) == (0, 1)
 
 
 @override_settings(
@@ -1126,10 +1241,10 @@ def test_online_win_is_saved(
 
         assert left.room.finished
         assert not left.room.has_players()
-        assert left.room.loop_task is None
 
         await disconnect_player(left_socket)
         await disconnect_player(right_socket)
+        assert left.room.loop_task is None
 
     asyncio.run(run())
 
@@ -1146,6 +1261,95 @@ def test_online_win_is_saved(
     assert participants[0].is_winner is True
     assert participants[1].is_winner is False
     assert participants[0].score > participants[1].score
+
+
+@override_settings(
+    CHANNEL_LAYERS={
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer",
+        }
+    }
+)
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("isolated_matchmaking")
+def test_online_win_save_failure_notifies_both_players_before_retry(
+    player: User,
+    opponent: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    attempts: list[str] = []
+
+    def finish_after_transient_failure(
+        match_id: int,
+        score1: int,
+        score2: int,
+        end_reason: str,
+        winner_slot: int | None = None,
+    ) -> Match:
+        attempts.append(end_reason)
+        if len(attempts) == 1:
+            raise OperationalError("Temporary match save failure")
+        return finish_match(match_id, score1, score2, end_reason, winner_slot)
+
+    async def receive_save_failure(socket: ApplicationCommunicator) -> None:
+        async with asyncio.timeout(3):
+            while True:
+                response = await socket.receive_output()
+                message = json.loads(response["text"])
+                if message["type"] != "state":
+                    assert message == {"type": "error", "code": "match_save_failed"}
+                    return
+
+    async def run() -> None:
+        monkeypatch.setattr("game_server.consumer.finish_match", finish_after_transient_failure)
+        left, left_socket = await connect_player(player)
+        right, right_socket = await connect_player(opponent)
+        join_message: dict[str, object] = {"type": "join", "mode": "online"}
+
+        await send_message(left_socket, join_message)
+        response = await left_socket.receive_output()
+        assert json.loads(response["text"]) == {"type": "waiting"}
+        await send_message(right_socket, join_message)
+        response = await left_socket.receive_output()
+        assert json.loads(response["text"]) == {"type": "matched", "side": "left"}
+        response = await right_socket.receive_output()
+        assert json.loads(response["text"]) == {"type": "matched", "side": "right"}
+        room = left.room
+        assert room is right.room and room.match_id is not None
+
+        while room.engine.score.get_winner() is None:
+            room.engine.score.add_point("left")
+
+        await asyncio.gather(receive_save_failure(left_socket), receive_save_failure(right_socket))
+        assert not left_socket.future.done()
+        assert not right_socket.future.done()
+        assert attempts == [Match.EndReason.SCORE]
+        match = await Match.objects.aget(pk=room.match_id)
+        assert match.status == Match.Status.IN_PROGRESS
+        assert not await PlayerStats.objects.aexists()
+
+        # A leave from the winner must retry the result rather than forfeit the match.
+        await send_message(left_socket, {"type": "leave"})
+        left_end, right_end = await asyncio.gather(
+            receive_end(left_socket), receive_end(right_socket)
+        )
+        assert left_end == right_end
+        assert left_end["winner"] == "left"
+        assert left_end["reason"] == "win"
+
+        await disconnect_player(left_socket)
+        await disconnect_player(right_socket)
+        assert attempts == [Match.EndReason.SCORE] * 2
+
+    asyncio.run(run())
+    match = Match.objects.get()
+    assert match.status == Match.Status.FINISHED
+    assert match.end_reason == Match.EndReason.SCORE
+    assert match.players.get(is_winner=True).user == player
+    winner_stats = PlayerStats.objects.get(user=player)
+    loser_stats = PlayerStats.objects.get(user=opponent)
+    assert (winner_stats.wins, winner_stats.losses) == (1, 0)
+    assert (loser_stats.wins, loser_stats.losses) == (0, 1)
 
 
 @override_settings(
