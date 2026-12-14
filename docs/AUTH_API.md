@@ -187,9 +187,11 @@ A tournament looks like this (used in the responses below):
 
 `players` are in sign-up order. The first one is the creator.
 
+`state` goes `open_registration` -> `closed_registration` (full) -> `started` 
+
 ### `GET /api/tournaments`
 
-- 200: a list of tournaments that are open for registration, newest first.
+- 200: a list of tournaments that are open for registration (not full yet), newest first.
   Empty list if there are none.
 
 ### `GET /api/tournaments/{id}`
@@ -210,11 +212,10 @@ Body: `{"name": "42 Cup", "number_of_players": 4}`
 
 No body.
 
-- 200: the tournament, with you in `players`.
+- 200: the tournament, with you in `players`. If you were the last playerm its `state` is now `closed_registration`.
 - 400: `{"detail": "..."}`, one of:
   - `"Tournament cannot be joined"`
   - `"You already joined this tournament"`
-  - `"Tournament is full"`
 - 404: no tournament with that id.
 
 ### `POST /api/tournaments/{id}/start`

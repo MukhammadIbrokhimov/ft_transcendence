@@ -22,7 +22,7 @@ def make_tournament(players: list[User], size: int) -> Tournament:
         number_of_players=size,
     )
     for player in players:
-        TournamentParticipant.objects.create(tournament=tournament, user=player)
+        join_tournament(tournament, player)
     return tournament
 
 
@@ -132,7 +132,7 @@ def test_join_full_tournament_is_an_error() -> None:
     players = make_players(5)
     tournament = make_tournament(players[:4], 4)
 
-    with pytest.raises(ValueError, match="Tournament is full"):
+    with pytest.raises(ValueError, match="Tournament cannot be joined"):
         join_tournament(tournament, players[4])
     assert tournament.participants.count() == 4
 
@@ -196,7 +196,7 @@ def test_join_full_is_400(client: Client) -> None:
     r = client.post(f"/api/tournaments/{tournament.pk}/join")
 
     assert r.status_code == 400
-    assert r.json()["detail"] == "Tournament is full"
+    assert r.json()["detail"] == "Tournament cannot be joined"
     assert tournament.participants.count() == 4
 
 
@@ -259,3 +259,16 @@ def test_detail(client: Client) -> None:
 
     assert r.status_code == 200
     assert r.json()["name"] == "42 Cup"
+
+
+
+@pytest.mark.django_db
+def test_last_join_closes_registration() -> None:
+    players = make_players(4)
+    tournament = make_tournament(players[:3], 4)
+
+    tournament.refresh_from_db()
+    assert tournament.state == Tournament.State.OPEN_REGISTRATION
+    join_tournament(tournament, players[3])
+    tournament.refresh_from_db()
+    assert tournament.state == Tournament.State.CLOSED_REGISTRATION

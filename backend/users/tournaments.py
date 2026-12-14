@@ -22,10 +22,10 @@ def round_sizes(number_of_players: int) -> list[int]:
 @transaction.atomic
 def start_tournament(tournament: Tournament) -> None:
     tournament = Tournament.objects.select_for_update().get(pk=tournament.pk)
-    if tournament.state != Tournament.State.OPEN_REGISTRATION:
-        raise ValueError("Tournament cannot be started")
     if tournament.participants.count() != tournament.number_of_players:
         raise ValueError("Tournament is not full yet")
+    if tournament.state != Tournament.State.CLOSED_REGISTRATION:
+        raise ValueError("Tournament cannot be started")
     players = list(
         TournamentParticipant.objects.filter(tournament=tournament)
         .order_by("registered_at", "id")
@@ -63,9 +63,10 @@ def join_tournament(tournament: Tournament, user: User) -> None:
         raise ValueError("Tournament cannot be joined")
     if tournament.participants.filter(user=user).exists():
         raise ValueError("You already joined this tournament")
-    if tournament.participants.count() >= tournament.number_of_players:
-        raise ValueError("Tournament is full")
     TournamentParticipant.objects.create(
         tournament=tournament,
         user=user,
     )
+    if tournament.participants.count() == tournament.number_of_players:
+        tournament.state = Tournament.State.CLOSED_REGISTRATION
+        tournament.save()
