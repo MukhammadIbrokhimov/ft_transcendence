@@ -1,7 +1,7 @@
 import pytest
 from django.test import Client
 
-from users.models import Tournament, TournamentParticipant, User
+from users.models import Tournament, User
 from users.tournaments import first_round, join_tournament, round_sizes, start_tournament
 
 
@@ -259,7 +259,6 @@ def test_detail(client: Client) -> None:
 
     assert r.status_code == 200
     assert r.json()["name"] == "42 Cup"
-
 
 
 @pytest.mark.django_db
