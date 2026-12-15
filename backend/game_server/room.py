@@ -23,6 +23,8 @@ class GameRoom:
         self.next_state_seq = 0
         self.input_ack: InputAck = {"left": None, "right": None}
         self.connections: set[str] = set()
+        self.reconnect_deadlines: dict[Player, float] = {}
+        self.reconnect_tasks: dict[Player, asyncio.Task[None]] = {}
         self.loop_task: asyncio.Task[None] | None = None
         self._stop_requested = False
         self.match_id: int | None = None
@@ -56,6 +58,21 @@ class GameRoom:
 
     def has_players(self) -> bool:
         return self.pending_result is None and len(self.connections) >= self.required_players
+
+    def remove_connection(self, channel_name: str) -> None:
+        self.connections.discard(channel_name)
+        self.senders.pop(channel_name, None)
+        self.player_sides.pop(channel_name, None)
+
+    def cancel_reconnect(self, side: Player) -> None:
+        self.reconnect_deadlines.pop(side, None)
+        task = self.reconnect_tasks.pop(side, None)
+        if task is not None and not task.done() and task is not asyncio.current_task():
+            task.cancel()
+
+    def cancel_reconnects(self) -> None:
+        for side in self.reconnect_deadlines.keys() | self.reconnect_tasks.keys():
+            self.cancel_reconnect(side)
 
     def _should_run(self) -> bool:
         return not self._stop_requested and self.has_players()

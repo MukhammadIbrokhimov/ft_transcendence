@@ -55,7 +55,9 @@ const GameBoard = ({ state, label }: { state: GameState | undefined; label: stri
 const GamePage = () => {
   const { t } = useTranslation();
   const { status, gameState, join, leave, retrySave } = useOnlinePong();
-  const canLeave = ["connecting", "waiting", "playing"].includes(status.type);
+  const canLeave = ["connecting", "waiting", "playing", "paused", "reconnecting"].includes(
+    status.type,
+  );
   const score = status.type === "finished" ? status.score : gameState?.score;
 
   let actionLabel = t(canLeave ? "pages.game.leave" : "pages.game.join");
@@ -65,6 +67,9 @@ const GamePage = () => {
     case "connecting":
     case "waiting":
     case "disconnected":
+    case "paused":
+    case "reconnecting":
+    case "resumeUnavailable":
       statusText = t(`pages.game.${status.type}`);
       break;
     case "playing":
@@ -107,7 +112,7 @@ const GamePage = () => {
           {score.left} – {score.right}
         </p>
       )}
-      {(status.type === "playing" || gameState) && (
+      {(status.type === "playing" || status.type === "paused" || gameState) && (
         <GameBoard state={gameState} label={t("pages.game.title")} />
       )}
     </div>
