@@ -66,7 +66,16 @@
     "password": "Passwort",
     "login": "Einloggen",
     "dontHaveAccount": "Haben Sie keinen Account?",
-    "signup": "Registrieren"
+    "signup": "Registrieren",
+    "github": "Einloggen mit GitHub",
+    "githubErrors": {
+      "access_denied": "Die GitHub-Anmeldung wurde abgebrochen.",
+      "state": "Ihre GitHub-Anmeldung ist abgelaufen oder wurde unterbrochen. Bitte versuchen Sie es erneut.",
+      "email_taken": "Ein Konto mit dieser E-Mail-Adresse existiert bereits. Melden Sie sich mit Ihrem Passwort an.",
+      "no_email": "Ihr GitHub-Konto verfügt über keine verifizierte E-Mail-Adresse. Verifizieren Sie eine auf GitHub und versuchen Sie es erneut.",
+      "github": "Wir konnten GitHub nicht erreichen. Bitte versuchen Sie es später erneut.",
+      "disabled": "Die GitHub-Anmeldung ist derzeit nicht verfügbar. Melden Sie sich stattdessen mit Ihrer E-Mail-Adresse an."
+    }
   },
   "signup": {
     "title": "Registrieren",

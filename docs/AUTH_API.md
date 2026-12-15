@@ -107,7 +107,7 @@ After GitHub, the user lands back on our site:
 
 - `/profile`: logged in. Call `GET /api/auth/me` as usual.
 - `/login?github_error=<code>`: not logged in. Codes:
-  - `access denied`: The user clicked Cancel on GitHub.
+  - `access_denied`: The user clicked Cancel on GitHub.
   - `state`: the login link was reused or didn't start on our site. Try again.
   - `email_taken`: an account with that email already exists. Log in with the password.
   - `no_email`: the GitHub account has no verified email.
