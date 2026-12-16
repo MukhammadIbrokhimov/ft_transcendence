@@ -171,7 +171,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Return a user's online match statistics. */
+        /** @description Return a user's online match statistics, level, and achievements. */
         get: operations["users_stats_retrieve"];
         put?: never;
         post?: never;
@@ -307,6 +307,8 @@ export interface components {
              */
             readonly win_rate: number;
             readonly rank: number | null;
+            readonly level: number;
+            readonly achievements: components["schemas"]["UnlockedAchievement"][];
         };
         /**
          * @description * `user` - User
@@ -338,6 +340,13 @@ export interface components {
          * @enum {string}
          */
         StatusEnum: "pending" | "in_progress" | "finished" | "cancelled";
+        UnlockedAchievement: {
+            readonly code: string;
+            readonly name: string;
+            readonly description: string;
+            /** Format: date-time */
+            readonly unlocked_at: string;
+        };
         User: {
             readonly id: number;
             /** @description Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only. */
