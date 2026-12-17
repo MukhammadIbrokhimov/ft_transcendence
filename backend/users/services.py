@@ -183,8 +183,7 @@ def finish_match(
         registered_user_ids = sorted(
             player.user_id
             for player in players
-            if player.player_type == MatchPlayer.PlayerType.USER
-            and player.user_id is not None
+            if player.player_type == MatchPlayer.PlayerType.USER and player.user_id is not None
         )
 
         for user_id in registered_user_ids:
@@ -205,8 +204,7 @@ def finish_match(
             )
 
     elif (
-        match.play_mode == Match.PlayMode.LOCAL
-        and match.game_mode == Match.GameMode.SINGLE_PLAYER
+        match.play_mode == Match.PlayMode.LOCAL and match.game_mode == Match.GameMode.SINGLE_PLAYER
     ):
         ai_winner = next((player for player in players if player.is_winner), None)
 

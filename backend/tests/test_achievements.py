@@ -1,4 +1,3 @@
-
 import pytest
 
 from users.achievements import calculate_level, unlock_achievement
@@ -286,10 +285,13 @@ def test_achievement_is_not_unlocked_twice(
     play_online_match(player1, player2)
     play_online_match(player1, player2)
 
-    assert UserAchievement.objects.filter(
-        user=player1,
-        achievement__code="first_win",
-    ).count() == 1
+    assert (
+        UserAchievement.objects.filter(
+            user=player1,
+            achievement__code="first_win",
+        ).count()
+        == 1
+    )
 
 
 @pytest.mark.django_db
