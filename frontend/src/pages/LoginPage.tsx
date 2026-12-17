@@ -4,7 +4,7 @@ import { loginSchema } from "../validation/authSchemas";
 import type { LoginFormData } from "../validation/authSchemas";
 import FormField from "../components/forms/FormField";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useLocation } from "react-router";
+import { Link, useNavigate, useLocation, useSearchParams } from "react-router";
 import { useAuth } from "../auth/useAuth";
 import { ApiError } from "../api/client";
 
@@ -13,6 +13,8 @@ const LoginPage = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const githubError = searchParams.get("github_error");
 
   const requestedPath = location.state?.from?.pathname;
 
@@ -84,6 +86,13 @@ const LoginPage = () => {
             {errors.root.server.message}
           </p>
         )}
+        {githubError && (
+          <p className="text-sm text-red-500" role="alert">
+            {t(`login.githubErrors.${githubError}`, {
+              defaultValue: t("login.githubErrors.github"),
+            })}
+          </p>
+        )}
         <button
           type="submit"
           disabled={isLoggingIn}
@@ -91,6 +100,12 @@ const LoginPage = () => {
         >
           {isLoggingIn ? t("common.loading") : t("login.login")}
         </button>
+        <a
+          href="/api/auth/github/login"
+          className="block w-full text-center bg-primary text-background py-2 px-4 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+        >
+          {t("login.github")}
+        </a>
         <p className="text-sm text-text-muted">
           {t("login.dontHaveAccount")}{" "}
           <Link to="/signup" className="text-primary hover:underline">
