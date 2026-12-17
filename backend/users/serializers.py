@@ -166,6 +166,13 @@ class MatchHistorySerializer(serializers.ModelSerializer[Match]):
         ]
 
 
+class UnlockedAchievementSerializer(serializers.Serializer[Any]):
+    code = serializers.CharField(read_only=True)
+    name = serializers.CharField(read_only=True)
+    description = serializers.CharField(read_only=True)
+    unlocked_at = serializers.DateTimeField(read_only=True)
+
+
 class PlayerStatsSerializer(serializers.Serializer[Any]):
     wins = serializers.IntegerField(read_only=True)
     losses = serializers.IntegerField(read_only=True)
@@ -174,6 +181,8 @@ class PlayerStatsSerializer(serializers.Serializer[Any]):
         help_text="Percent, 0-100",
     )
     rank = serializers.IntegerField(read_only=True, allow_null=True)
+    level = serializers.IntegerField(read_only=True)
+    achievements = UnlockedAchievementSerializer(many=True, read_only=True)
 
 
 class LeaderboardSerializer(serializers.Serializer[Any]):

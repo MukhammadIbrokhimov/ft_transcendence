@@ -4,6 +4,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
+from users.achievements import unlock_ai_achievements, unlock_online_achievements
 from users.models import Match, MatchPlayer, PlayerStats, User
 
 
@@ -126,7 +127,7 @@ def finish_match(
     end_reason: str,
     winner_slot: int | None = None,
 ) -> Match:
-    """Finish a match, save scores, winner, end reason and update statistics."""
+    """Finish a match and update results, statistics, and achievements."""
 
     if score1 < 0 or score2 < 0:
         raise ValueError("Scores cannot be negative")
@@ -180,7 +181,9 @@ def finish_match(
     # Update stats only for online multiplayer registered users.
     if match.play_mode == Match.PlayMode.ONLINE:
         registered_user_ids = sorted(
-            player.user_id for player in players if player.user_id is not None
+            player.user_id
+            for player in players
+            if player.player_type == MatchPlayer.PlayerType.USER and player.user_id is not None
         )
 
         for user_id in registered_user_ids:
@@ -191,6 +194,26 @@ def finish_match(
             field = "wins" if winner.is_winner else "losses"
 
             PlayerStats.objects.filter(pk=stats.pk).update(**{field: F(field) + 1})
+
+            stats.refresh_from_db()
+
+            unlock_online_achievements(
+                user_id,
+                stats.wins,
+                stats.losses,
+            )
+
+    elif (
+        match.play_mode == Match.PlayMode.LOCAL and match.game_mode == Match.GameMode.SINGLE_PLAYER
+    ):
+        ai_winner = next((player for player in players if player.is_winner), None)
+
+        if (
+            ai_winner is not None
+            and ai_winner.player_type == MatchPlayer.PlayerType.USER
+            and ai_winner.user_id is not None
+        ):
+            unlock_ai_achievements(ai_winner.user_id)
 
     return match
 

@@ -23,8 +23,9 @@ from rest_framework.response import Response
 
 from notifications.service import notify_user
 from users import github
+from users.achievements import calculate_level
 from users.friends import ordered_pair
-from users.models import Friendship, Match, MatchPlayer, PlayerStats, User
+from users.models import Friendship, Match, MatchPlayer, PlayerStats, User, UserAchievement
 from users.ranking import get_player_rank, ranked_player_stats
 from users.serializers import (
     FriendSerializer,
@@ -240,7 +241,7 @@ def friend_list_view(request: Request) -> Response:
 @extend_schema(responses={200: PlayerStatsSerializer})
 @api_view(["GET"])
 def user_stats(request: Request, user_id: int) -> Response:
-    """Return a user's online match statistics."""
+    """Return a user's online match statistics, level, and achievements."""
     get_object_or_404(User, pk=user_id)
 
     stats = PlayerStats.objects.filter(user_id=user_id).first()
@@ -252,11 +253,25 @@ def user_stats(request: Request, user_id: int) -> Response:
     win_rate = round(wins / total * 100, 2) if total else 0.0
     rank = get_player_rank(user_id, wins, losses)
 
+    achievements = [
+        {
+            "code": unlock.achievement.code,
+            "name": unlock.achievement.name,
+            "description": unlock.achievement.description,
+            "unlocked_at": unlock.unlocked_at,
+        }
+        for unlock in UserAchievement.objects.filter(user_id=user_id)
+        .select_related("achievement")
+        .order_by("unlocked_at", "pk")
+    ]
+
     data = {
         "wins": wins,
         "losses": losses,
         "win_rate": win_rate,
         "rank": rank,
+        "level": calculate_level(wins),
+        "achievements": achievements,
     }
 
     return Response(PlayerStatsSerializer(data).data)
