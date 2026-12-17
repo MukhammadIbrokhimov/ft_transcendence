@@ -95,12 +95,13 @@ def login_view(request: Request) -> Response:
 
 
 GITHUB_STATE = "github_oauth_state"
+LOGIN_ERROR_URL = "/login?github_error="
 
 
 @require_GET
 def github_login(request: HttpRequest) -> HttpResponse:
     if not settings.GITHUB_CLIENT_ID:
-        return redirect("/?github_error=disabled")
+        return redirect(LOGIN_ERROR_URL + "disabled")
     state = secrets.token_urlsafe(32)
     request.session[GITHUB_STATE] = state
     return redirect(github.authorize_url(state))
@@ -111,16 +112,19 @@ def github_callback(request: HttpRequest) -> HttpResponse:
     expected = request.session.pop(GITHUB_STATE, None)
     state = request.GET.get("state", "")
     code = request.GET.get("code", "")
+    github_error = request.GET.get("error", "")
+    if github_error == "access_denied":
+        return redirect(LOGIN_ERROR_URL + "access_denied")
     if expected is None or not secrets.compare_digest(state, expected) or not code:
-        return redirect("/?github_error=state")
+        return redirect(LOGIN_ERROR_URL + "state")
     try:
         user = github.user_for_github(github.fetch_user(github.exchange_code(code)))
     except github.GitHubError as error:
-        return redirect(f"/?github_error={error}")
+        return redirect(f"{LOGIN_ERROR_URL}{error}")
     except (OSError, ValueError, KeyError):
-        return redirect("/?github_error=github")
+        return redirect(LOGIN_ERROR_URL + "github")
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-    return redirect("/")
+    return redirect("/profile")
 
 
 @extend_schema(request=None, responses={204: None})

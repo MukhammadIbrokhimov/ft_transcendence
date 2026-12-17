@@ -105,8 +105,9 @@ Not a `fetch`: the browser has to **navigate** there (GitHub shows its own page)
 
 After GitHub, the user lands back on our site:
 
-- `/`: logged in. Call `GET /api/auth/me` as usual.
-- `/?github_error=<code>`: not logged in. Codes:
+- `/profile`: logged in. Call `GET /api/auth/me` as usual.
+- `/login?github_error=<code>`: not logged in. Codes:
+  - `access_denied`: The user clicked Cancel on GitHub.
   - `state`: the login link was reused or didn't start on our site. Try again.
   - `email_taken`: an account with that email already exists. Log in with the password.
   - `no_email`: the GitHub account has no verified email.

@@ -66,7 +66,16 @@
     "password": "Contraseña",
     "login": "Iniciar sesión",
     "dontHaveAccount": "¿No tienes una cuenta?",
-    "signup": "Registrarse"
+    "signup": "Registrarse",
+    "github": "Iniciar sesión con GitHub",
+    "githubErrors": {
+      "access_denied": "Se ha cancelado el inicio de sesión con GitHub.",
+      "state": "Tu sesión con GitHub ha caducado o fue interrumpida, intenta nuevamente.",
+      "email_taken": "Ya existe una cuenta con ese correo. Inicia sesión con tu contraseña.",
+      "no_email": "Tu cuenta de GitHub no tiene ningún correo electrónico verificado, verifica uno en GitHub e intenta nuevamente.",
+      "github": "No hemos podido conectarnos a GitHub. Por favor, intenta de nuevo más tarde.",
+      "disabled": "El inicio de sesión con GitHub no está disponible en este momento. Inicia sesión con tu correo electrónico."
+    }
   },
   "signup": {
     "title": "Registrarse",
