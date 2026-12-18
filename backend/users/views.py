@@ -353,6 +353,7 @@ def tournament_join(request: Request, tournament_id: int) -> Response:
         join_tournament(tournament, request.user)
     except ValueError as error:
         return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
+    tournament.refresh_from_db()
     return Response(TournamentSerializer(tournament).data)
 
 

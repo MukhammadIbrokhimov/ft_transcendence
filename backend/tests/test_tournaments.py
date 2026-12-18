@@ -271,3 +271,15 @@ def test_last_join_closes_registration() -> None:
     join_tournament(tournament, players[3])
     tournament.refresh_from_db()
     assert tournament.state == Tournament.State.CLOSED_REGISTRATION
+
+
+@pytest.mark.django_db
+def test_last_join_response_says_closed(client: Client) -> None:
+    players = make_players(4)
+    tournament = make_tournament(players[:3], 4)
+
+    client.force_login(players[3])
+    r = client.post(f"/api/tournaments/{tournament.id}/join")
+
+    assert r.status_code == 200
+    assert r.json()["state"] == Tournament.State.CLOSED_REGISTRATION
