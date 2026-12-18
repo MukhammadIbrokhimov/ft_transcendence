@@ -55,9 +55,7 @@ const GameBoard = ({ state, label }: { state: GameState | undefined; label: stri
 const GamePage = () => {
   const { t } = useTranslation();
   const { status, gameState, join, leave, retrySave } = useOnlinePong();
-  const canLeave = ["connecting", "waiting", "playing", "paused", "reconnecting"].includes(
-    status.type,
-  );
+  const canLeave = ["connecting", "waiting", "playing", "paused"].includes(status.type);
   const score = status.type === "finished" ? status.score : gameState?.score;
 
   let actionLabel = t(canLeave ? "pages.game.leave" : "pages.game.join");
@@ -95,14 +93,16 @@ const GamePage = () => {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 py-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{t("pages.game.title")}</h1>
-        <button
-          className="rounded border border-border bg-primary px-4 py-2 font-semibold text-background disabled:opacity-60"
-          disabled={status.type === "saving"}
-          onClick={onAction}
-          type="button"
-        >
-          {actionLabel}
-        </button>
+        {status.type !== "reconnecting" && (
+          <button
+            className="rounded border border-border bg-primary px-4 py-2 font-semibold text-background disabled:opacity-60"
+            disabled={status.type === "saving"}
+            onClick={onAction}
+            type="button"
+          >
+            {actionLabel}
+          </button>
+        )}
       </div>
       <p className="text-text-muted" role="status">
         {statusText}

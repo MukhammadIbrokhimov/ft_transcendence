@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { GameStateBuffer } from "./interpolation";
 import type { GameSnapshot, GameState, PlayerSide } from "./interpolation";
 
@@ -38,6 +38,29 @@ const downKeys = ["arrowdown", "s"];
 const reconnectWindow = 15_000;
 const reconnectDelay = 500;
 const reconnectAttemptTimeout = 2_000;
+const matchStorageKey = "pong.activeMatch";
+
+type StoredMatch = { id: number; side: PlayerSide; reconnectUntil?: number };
+
+const readStoredMatch = (): StoredMatch | null => {
+  try {
+    const saved = JSON.parse(
+      window.sessionStorage.getItem(matchStorageKey) ?? "null",
+    ) as StoredMatch | null;
+    if (
+      saved &&
+      Number.isSafeInteger(saved.id) &&
+      saved.id > 0 &&
+      (saved.side === "left" || saved.side === "right") &&
+      (saved.reconnectUntil === undefined || Number.isFinite(saved.reconnectUntil))
+    ) {
+      return saved;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+};
 
 const watchInput = (
   socket: WebSocket,
@@ -118,13 +141,29 @@ const parseMessage = (data: unknown): ServerMessage | undefined => {
 };
 
 export const useOnlinePong = () => {
-  const [status, setStatus] = useState<MatchStatus>({ type: "idle" });
+  const [initialMatch] = useState(readStoredMatch);
+  const [status, setStatus] = useState<MatchStatus>({
+    type: initialMatch ? "reconnecting" : "idle",
+  });
   const [gameState, setGameState] = useState<GameState>();
   const connection = useRef<WebSocket | null>(null);
   const buffer = useRef<GameStateBuffer | null>(null);
   const inputSequence = useRef(0);
-  const match = useRef<{ id: number; side: PlayerSide } | null>(null);
+  const match = useRef<StoredMatch | null>(initialMatch);
   const reconnect = useRef<{ deadlineTimer: number; attemptTimer?: number } | null>(null);
+
+  const rememberMatch = (value: StoredMatch | null) => {
+    match.current = value;
+    try {
+      if (value) {
+        window.sessionStorage.setItem(matchStorageKey, JSON.stringify(value));
+      } else {
+        window.sessionStorage.removeItem(matchStorageKey);
+      }
+    } catch {
+      // Reconnection in the current page can still work when storage is disabled.
+    }
+  };
 
   const stopReconnecting = useCallback(() => {
     const recovery = reconnect.current;
@@ -143,13 +182,6 @@ export const useOnlinePong = () => {
     }
     socket?.close();
   }, []);
-
-  useEffect(() => {
-    return () => {
-      stopReconnecting();
-      closeConnection();
-    };
-  }, [stopReconnecting, closeConnection]);
 
   useEffect(() => {
     const socket = connection.current;
@@ -179,10 +211,21 @@ export const useOnlinePong = () => {
   function resumeUnavailable() {
     stopReconnecting();
     closeConnection();
-    match.current = null;
+    rememberMatch(null);
     buffer.current = null;
     setGameState(undefined);
     setStatus({ type: "resumeUnavailable" });
+  }
+
+  function startReconnecting() {
+    if (!match.current) return;
+    if (!reconnect.current) {
+      const reconnectUntil = match.current.reconnectUntil ?? Date.now() + reconnectWindow;
+      rememberMatch({ ...match.current, reconnectUntil });
+      const remaining = Math.max(0, Math.min(reconnectWindow, reconnectUntil - Date.now()));
+      reconnect.current = { deadlineTimer: window.setTimeout(resumeUnavailable, remaining) };
+    }
+    scheduleReconnect();
   }
 
   function scheduleReconnect() {
@@ -226,12 +269,9 @@ export const useOnlinePong = () => {
       buffer.current = null;
       if (match.current) {
         if (!reconnect.current) {
-          reconnect.current = {
-            deadlineTimer: window.setTimeout(resumeUnavailable, reconnectWindow),
-          };
           setStatus({ type: "reconnecting" });
         }
-        scheduleReconnect();
+        startReconnecting();
         return;
       }
       setGameState(undefined);
@@ -245,7 +285,7 @@ export const useOnlinePong = () => {
       switch (message?.type) {
         case "waiting":
           side = null;
-          match.current = null;
+          rememberMatch(null);
           buffer.current = null;
           setGameState(undefined);
           setStatus({ type: "waiting" });
@@ -253,13 +293,16 @@ export const useOnlinePong = () => {
         case "matched":
           side = message.side;
           if (Number.isSafeInteger(message.match_id) && message.match_id > 0) {
-            match.current = { id: message.match_id, side };
+            rememberMatch({ id: message.match_id, side });
           }
           buffer.current = new GameStateBuffer();
           setStatus({ type: "playing", side });
           break;
         case "paused":
           stopReconnecting();
+          if (match.current) {
+            rememberMatch({ id: match.current.id, side: match.current.side });
+          }
           buffer.current = null;
           setStatus({ type: "paused" });
           break;
@@ -267,7 +310,7 @@ export const useOnlinePong = () => {
           if (!match.current) break;
           stopReconnecting();
           side = message.side;
-          match.current.side = side;
+          rememberMatch({ id: match.current.id, side });
           if (message.input_ack !== null && Number.isSafeInteger(message.input_ack)) {
             inputSequence.current = Math.max(inputSequence.current, message.input_ack + 1);
           }
@@ -292,7 +335,7 @@ export const useOnlinePong = () => {
             break;
           }
           stopReconnecting();
-          match.current = null;
+          rememberMatch(null);
           buffer.current = null;
           if (message.code === "match_save_failed") {
             setStatus({ type: "saveFailed" });
@@ -304,7 +347,7 @@ export const useOnlinePong = () => {
           break;
         case "end":
           stopReconnecting();
-          match.current = null;
+          rememberMatch(null);
           buffer.current = null;
           closeConnection();
           setStatus({ type: "finished", score: message.score, won: message.winner === side });
@@ -313,8 +356,18 @@ export const useOnlinePong = () => {
     };
   }
 
+  const restoreMatch = useEffectEvent(startReconnecting);
+
+  useEffect(() => {
+    restoreMatch();
+    return () => {
+      stopReconnecting();
+      closeConnection();
+    };
+  }, [stopReconnecting, closeConnection]);
+
   const join = () => {
-    if (connection.current) return;
+    if (connection.current || match.current) return;
     inputSequence.current = 0;
     setGameState(undefined);
     setStatus({ type: "connecting" });
@@ -322,8 +375,11 @@ export const useOnlinePong = () => {
   };
 
   const leave = () => {
+    if (reconnect.current || (match.current && connection.current?.readyState !== WebSocket.OPEN)) {
+      return;
+    }
     stopReconnecting();
-    match.current = null;
+    rememberMatch(null);
     buffer.current = null;
     closeConnection(true);
     setGameState(undefined);

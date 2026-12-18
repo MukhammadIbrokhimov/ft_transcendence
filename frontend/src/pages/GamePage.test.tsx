@@ -1,8 +1,11 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { GameSnapshot } from "../game/interpolation";
 import "../i18n";
 import GamePage from "./GamePage";
+
+const matchStorageKey = "pong.activeMatch";
 
 class TestSocket {
   static OPEN = 1;
@@ -39,6 +42,7 @@ const snapshot = (sequence: number, x: number): GameSnapshot => ({
 });
 
 afterEach(() => {
+  sessionStorage.removeItem(matchStorageKey);
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -85,6 +89,7 @@ it("plays ordered snapshots and sends sequenced input on the assigned side", () 
     fireEvent.keyDown(window, { key: "ArrowUp" });
   });
   expect(screen.getByRole("status")).toHaveTextContent("Waiting for an opponent");
+  expect(sessionStorage.getItem(matchStorageKey)).toBeNull();
   expect(screen.queryByTestId("pong-ball")).not.toBeInTheDocument();
   expect(cancelFrame).toHaveBeenCalled();
   expect(socket.send).toHaveBeenCalledTimes(4);
@@ -122,6 +127,7 @@ it("clears the board and score after a queue error during a match", () => {
   });
 
   expect(screen.getByRole("status")).toHaveTextContent("Your account is already playing a match.");
+  expect(sessionStorage.getItem(matchStorageKey)).toBeNull();
   expect(screen.queryByTestId("pong-ball")).not.toBeInTheDocument();
   expect(screen.queryByText("0 – 0")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Find an opponent" })).toBeEnabled();
@@ -164,6 +170,8 @@ it("reconnects to the same match and waits for both players before restoring inp
     renderFrame?.(performance.now() + 100);
   });
   expect(screen.getByRole("status")).toHaveTextContent("Reconnecting");
+  expect(screen.queryByRole("button", { name: "Leave" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Find an opponent" })).not.toBeInTheDocument();
   expect(screen.getByTestId("pong-ball")).toHaveStyle({ left: "12.5%" });
   expect(cancelFrame).toHaveBeenCalled();
   expect(socket.send).not.toHaveBeenCalled();
@@ -177,6 +185,7 @@ it("reconnects to the same match and waits for both players before restoring inp
   act(() => pendingSocket.receive({ type: "error", code: "resume_pending" }));
   expect(pendingSocket.close).toHaveBeenCalledOnce();
   expect(screen.getByRole("status")).toHaveTextContent("Reconnecting");
+  expect(screen.queryByRole("button", { name: "Leave" })).not.toBeInTheDocument();
 
   advanceTime(500);
   const resumedSocket = TestSocket.last;
@@ -227,7 +236,80 @@ it.each(["deadline", "server rejection"])("stops trying to resume after %s", (te
   expect(screen.getByRole("status")).toHaveTextContent(
     "The match is no longer available to rejoin.",
   );
+  expect(sessionStorage.getItem(matchStorageKey)).toBeNull();
   expect(screen.getByRole("button", { name: "Find an opponent" })).toBeEnabled();
+  advanceTime(15_000);
+  expect(TestSocket.last).toBe(lastSocket);
+});
+
+it("resumes the stored match automatically after the game page reloads", () => {
+  const { socket, unmount } = startReconnectableMatch();
+  expect(JSON.parse(sessionStorage.getItem(matchStorageKey) ?? "null")).toEqual({
+    id: 17,
+    side: "left",
+  });
+  socket.send.mockClear();
+  unmount();
+  expect(socket.close).toHaveBeenCalledOnce();
+  expect(socket.send).not.toHaveBeenCalled();
+
+  render(
+    <StrictMode>
+      <GamePage />
+    </StrictMode>,
+  );
+  expect(screen.getByRole("status")).toHaveTextContent("Reconnecting");
+  expect(screen.queryByRole("button", { name: "Leave" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Find an opponent" })).not.toBeInTheDocument();
+
+  advanceTime(500);
+  const resumedSocket = TestSocket.last;
+  expect(resumedSocket).not.toBe(socket);
+  act(() => resumedSocket.onopen?.());
+  expect(resumedSocket.send).toHaveBeenCalledExactlyOnceWith(
+    JSON.stringify({ type: "resume", match_id: 17 }),
+  );
+  act(() => resumedSocket.receive({ type: "resumed", side: "left", input_ack: 9 }));
+  expect(screen.getByRole("status")).toHaveTextContent("You play on the left.");
+  expect(screen.getByRole("button", { name: "Leave" })).toBeEnabled();
+  expect(JSON.parse(sessionStorage.getItem(matchStorageKey) ?? "null")).toEqual({
+    id: 17,
+    side: "left",
+  });
+  fireEvent.keyDown(window, { key: "ArrowUp" });
+  expect(resumedSocket.send.mock.calls.slice(1).map(([data]) => JSON.parse(data))).toEqual([
+    { type: "input", left: 0, right: 0, input_seq: 10 },
+    { type: "input", left: -1, right: 0, input_seq: 11 },
+  ]);
+
+  act(() => resumedSocket.receive({ type: "end", winner: "left", score: { left: 5, right: 2 } }));
+  expect(screen.getByRole("status")).toHaveTextContent("You won.");
+  expect(sessionStorage.getItem(matchStorageKey)).toBeNull();
+});
+
+it("preserves the original reconnect deadline across a page reload", () => {
+  const { socket, unmount } = startReconnectableMatch();
+  const reconnectUntil = Date.now() + 15_000;
+  act(() => socket.onclose?.());
+  expect(JSON.parse(sessionStorage.getItem(matchStorageKey) ?? "null")).toEqual({
+    id: 17,
+    side: "left",
+    reconnectUntil,
+  });
+
+  advanceTime(10_000);
+  unmount();
+  render(<GamePage />);
+  expect(screen.getByRole("status")).toHaveTextContent("Reconnecting");
+  advanceTime(4_999);
+  expect(screen.getByRole("status")).toHaveTextContent("Reconnecting");
+  advanceTime(1);
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "The match is no longer available to rejoin.",
+  );
+  expect(sessionStorage.getItem(matchStorageKey)).toBeNull();
+  expect(screen.getByRole("button", { name: "Find an opponent" })).toBeEnabled();
+  const lastSocket = TestSocket.last;
   advanceTime(15_000);
   expect(TestSocket.last).toBe(lastSocket);
 });
@@ -243,6 +325,7 @@ it("pauses for a disconnected opponent and still allows an immediate leave", () 
 
   fireEvent.click(screen.getByRole("button", { name: "Leave" }));
   expect(socket.send).toHaveBeenCalledExactlyOnceWith(JSON.stringify({ type: "leave" }));
+  expect(sessionStorage.getItem(matchStorageKey)).toBeNull();
   expect(socket.close).toHaveBeenCalledOnce();
   act(() => socket.onclose?.());
   advanceTime(15_000);
