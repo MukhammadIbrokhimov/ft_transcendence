@@ -4,7 +4,8 @@ import { useOnlinePong } from "../game/useOnlinePong";
 
 const width = 800;
 const height = 600;
-const buttonClassName = "rounded border border-border bg-primary px-4 py-2 font-semibold text-background disabled:opacity-60";
+const buttonClassName =
+  "rounded border border-border bg-primary px-4 py-2 font-semibold text-background disabled:opacity-60";
 const horizontal = (value: number) => `${(value / width) * 100}%`;
 const vertical = (value: number) => `${(value / height) * 100}%`;
 
@@ -104,43 +105,23 @@ const GamePage = () => {
         <h1 className="text-2xl font-bold">{t("pages.game.title")}</h1>
 
         {status.type === "saveFailed" ? (
-          <button
-            className={buttonClassName}
-            onClick={retrySave}
-            type="button"
-          >
+          <button className={buttonClassName} onClick={retrySave} type="button">
             {t("pages.game.retrySave")}
           </button>
         ) : status.type === "saving" ? (
-          <button
-            className={buttonClassName}
-            disabled
-            type="button"
-          >
+          <button className={buttonClassName} disabled type="button">
             {t("pages.game.saving")}
           </button>
         ) : canLeave ? (
-          <button
-            className={buttonClassName}
-            onClick={leave}
-            type="button"
-          >
+          <button className={buttonClassName} onClick={leave} type="button">
             {t("pages.game.leave")}
           </button>
         ) : (
           <div className="flex flex-wrap gap-2">
-            <button
-              className={buttonClassName}
-              onClick={() => join("local")}
-              type="button"
-            >
+            <button className={buttonClassName} onClick={() => join("local")} type="button">
               {t("pages.game.local")}
             </button>
-            <button
-              className={buttonClassName}
-              onClick={() => join("online")}
-              type="button"
-            >
+            <button className={buttonClassName} onClick={() => join("online")} type="button">
               {t("pages.game.join")}
             </button>
           </div>
