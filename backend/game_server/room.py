@@ -3,6 +3,7 @@ import logging
 from collections.abc import Awaitable, Callable
 
 from game_engine.engine import GameEngine
+from game_engine.settings import DEFAULT_SETTINGS, GameSettings
 from game_engine.state import GameState, Player
 
 from .loop import run_game_loop
@@ -12,12 +13,14 @@ logger = logging.getLogger(__name__)
 
 
 class GameRoom:
-    def __init__(self, required_players: int = 1) -> None:
+    def __init__(
+        self, required_players: int = 1, settings: GameSettings = DEFAULT_SETTINGS
+    ) -> None:
         self.required_players = required_players
         self.online_user_ids: tuple[int, ...] = ()
         self.player_sides: dict[str, Player] = {}
         self.senders: dict[str, Callable[[ServerMessage], Awaitable[None]]] = {}
-        self.engine = GameEngine()
+        self.engine = GameEngine(settings)
         self.left_input = 0
         self.right_input = 0
         self.next_state_seq = 0

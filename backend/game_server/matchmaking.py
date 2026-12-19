@@ -2,6 +2,7 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Literal
 
+from game_engine.settings import DEFAULT_SETTINGS, GameSettings
 from users.models import User
 
 
@@ -9,6 +10,7 @@ from users.models import User
 class WaitingPlayer:
     user: User
     channel_name: str
+    settings: GameSettings = DEFAULT_SETTINGS
 
 
 type JoinResult = (
@@ -17,7 +19,7 @@ type JoinResult = (
 
 
 class MatchmakingQueue:
-    """Pair registered players in first-come, first-served order."""
+    """Pair registered players with the same settings in first-come, first-served order."""
 
     def __init__(self) -> None:
         self._waiting: deque[WaitingPlayer] = deque()
@@ -31,8 +33,11 @@ class MatchmakingQueue:
         ):
             return "duplicate"
 
-        if self._waiting:
-            opponent = self._waiting.popleft()
+        opponent = next(
+            (waiting for waiting in self._waiting if waiting.settings == player.settings), None
+        )
+        if opponent is not None:
+            self._waiting.remove(opponent)
             return "paired", opponent, player
 
         self._waiting.append(player)
