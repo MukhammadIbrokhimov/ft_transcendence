@@ -1,24 +1,66 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { GameStateBuffer } from "./interpolation";
 import type { GameSnapshot, GameState, PlayerSide } from "./interpolation";
 
 type QueueError = "already_queued" | "already_in_match";
 
 type MatchStatus =
-  | { type: "idle" | "connecting" | "waiting" | "disconnected" | "saving" | "saveFailed" }
+  | {
+      type:
+        | "idle"
+        | "connecting"
+        | "waiting"
+        | "disconnected"
+        | "paused"
+        | "reconnecting"
+        | "resumeUnavailable"
+        | "saving"
+        | "saveFailed";
+    }
   | { type: "playing"; side: PlayerSide }
   | { type: "error"; code: QueueError }
   | { type: "finished"; score: GameState["score"]; won: boolean };
 
 type ServerMessage =
   | { type: "waiting" }
-  | { type: "matched"; side: PlayerSide }
-  | { type: "error"; code: QueueError | "match_save_failed" }
+  | { type: "matched"; side: PlayerSide; match_id: number }
+  | { type: "paused" }
+  | { type: "resumed"; side: PlayerSide; input_ack: number | null }
+  | {
+      type: "error";
+      code: QueueError | "match_save_failed" | "resume_pending" | "resume_unavailable";
+    }
   | { type: "end"; winner: PlayerSide; score: GameState["score"] }
   | GameSnapshot;
 
 const upKeys = ["arrowup", "w"];
 const downKeys = ["arrowdown", "s"];
+const reconnectWindow = 15_000;
+const reconnectDelay = 500;
+const reconnectAttemptTimeout = 2_000;
+const matchStorageKey = "pong.activeMatch";
+
+type StoredMatch = { id: number; side: PlayerSide; reconnectUntil?: number };
+
+const readStoredMatch = (): StoredMatch | null => {
+  try {
+    const saved = JSON.parse(
+      window.sessionStorage.getItem(matchStorageKey) ?? "null",
+    ) as StoredMatch | null;
+    if (
+      saved &&
+      Number.isSafeInteger(saved.id) &&
+      saved.id > 0 &&
+      (saved.side === "left" || saved.side === "right") &&
+      (saved.reconnectUntil === undefined || Number.isFinite(saved.reconnectUntil))
+    ) {
+      return saved;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+};
 
 const watchInput = (
   socket: WebSocket,
@@ -99,18 +141,46 @@ const parseMessage = (data: unknown): ServerMessage | undefined => {
 };
 
 export const useOnlinePong = () => {
-  const [status, setStatus] = useState<MatchStatus>({ type: "idle" });
+  const [initialMatch] = useState(readStoredMatch);
+  const [status, setStatus] = useState<MatchStatus>({
+    type: initialMatch ? "reconnecting" : "idle",
+  });
   const [gameState, setGameState] = useState<GameState>();
   const connection = useRef<WebSocket | null>(null);
   const buffer = useRef<GameStateBuffer | null>(null);
   const inputSequence = useRef(0);
+  const match = useRef<StoredMatch | null>(initialMatch);
+  const reconnect = useRef<{ deadlineTimer: number; attemptTimer?: number } | null>(null);
 
-  useEffect(() => {
-    return () => {
-      const socket = connection.current;
-      connection.current = null;
-      socket?.close();
-    };
+  const rememberMatch = (value: StoredMatch | null) => {
+    match.current = value;
+    try {
+      if (value) {
+        window.sessionStorage.setItem(matchStorageKey, JSON.stringify(value));
+      } else {
+        window.sessionStorage.removeItem(matchStorageKey);
+      }
+    } catch {
+      // Reconnection in the current page can still work when storage is disabled.
+    }
+  };
+
+  const stopReconnecting = useCallback(() => {
+    const recovery = reconnect.current;
+    reconnect.current = null;
+    if (recovery) {
+      window.clearTimeout(recovery.deadlineTimer);
+      window.clearTimeout(recovery.attemptTimer);
+    }
+  }, []);
+
+  const closeConnection = useCallback((notify = false) => {
+    const socket = connection.current;
+    connection.current = null;
+    if (notify && socket?.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: "leave" }));
+    }
+    socket?.close();
   }, []);
 
   useEffect(() => {
@@ -138,29 +208,72 @@ export const useOnlinePong = () => {
     };
   }, [status]);
 
-  const join = () => {
-    if (connection.current) return;
+  function resumeUnavailable() {
+    stopReconnecting();
+    closeConnection();
+    rememberMatch(null);
+    buffer.current = null;
+    setGameState(undefined);
+    setStatus({ type: "resumeUnavailable" });
+  }
 
+  function startReconnecting() {
+    if (!match.current) return;
+    if (!reconnect.current) {
+      const reconnectUntil = match.current.reconnectUntil ?? Date.now() + reconnectWindow;
+      rememberMatch({ ...match.current, reconnectUntil });
+      const remaining = Math.max(0, Math.min(reconnectWindow, reconnectUntil - Date.now()));
+      reconnect.current = { deadlineTimer: window.setTimeout(resumeUnavailable, remaining) };
+    }
+    scheduleReconnect();
+  }
+
+  function scheduleReconnect() {
+    const recovery = reconnect.current;
+    const pausedMatch = match.current;
+    if (!recovery || !pausedMatch) return;
+
+    window.clearTimeout(recovery.attemptTimer);
+    recovery.attemptTimer = window.setTimeout(() => {
+      if (reconnect.current !== recovery) return;
+      openSocket(pausedMatch.id);
+      // An unavailable network can leave the handshake or resume response pending.
+      recovery.attemptTimer = window.setTimeout(() => {
+        if (reconnect.current !== recovery) return;
+        closeConnection();
+        scheduleReconnect();
+      }, reconnectAttemptTimeout);
+    }, reconnectDelay);
+  }
+
+  function openSocket(resumeMatchId?: number) {
     const url = new URL("/ws/game/", window.location.href);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     const socket = new WebSocket(url);
     connection.current = socket;
-    inputSequence.current = 0;
-    setGameState(undefined);
-    setStatus({ type: "connecting" });
 
-    let side: PlayerSide | null = null;
+    let side = match.current?.side ?? null;
 
     socket.onopen = () => {
-      if (connection.current === socket) {
-        socket.send(JSON.stringify({ type: "join", mode: "online" }));
-      }
+      if (connection.current !== socket) return;
+      const request =
+        resumeMatchId === undefined
+          ? { type: "join", mode: "online" }
+          : { type: "resume", match_id: resumeMatchId };
+      socket.send(JSON.stringify(request));
     };
 
     socket.onclose = () => {
       if (connection.current !== socket) return;
       connection.current = null;
       buffer.current = null;
+      if (match.current) {
+        if (!reconnect.current) {
+          setStatus({ type: "reconnecting" });
+        }
+        startReconnecting();
+        return;
+      }
       setGameState(undefined);
       setStatus({ type: "disconnected" });
     };
@@ -172,12 +285,35 @@ export const useOnlinePong = () => {
       switch (message?.type) {
         case "waiting":
           side = null;
+          rememberMatch(null);
           buffer.current = null;
           setGameState(undefined);
           setStatus({ type: "waiting" });
           break;
         case "matched":
           side = message.side;
+          if (Number.isSafeInteger(message.match_id) && message.match_id > 0) {
+            rememberMatch({ id: message.match_id, side });
+          }
+          buffer.current = new GameStateBuffer();
+          setStatus({ type: "playing", side });
+          break;
+        case "paused":
+          stopReconnecting();
+          if (match.current) {
+            rememberMatch({ id: match.current.id, side: match.current.side });
+          }
+          buffer.current = null;
+          setStatus({ type: "paused" });
+          break;
+        case "resumed":
+          if (!match.current) break;
+          stopReconnecting();
+          side = message.side;
+          rememberMatch({ id: match.current.id, side });
+          if (message.input_ack !== null && Number.isSafeInteger(message.input_ack)) {
+            inputSequence.current = Math.max(inputSequence.current, message.input_ack + 1);
+          }
           buffer.current = new GameStateBuffer();
           setStatus({ type: "playing", side });
           break;
@@ -187,34 +323,65 @@ export const useOnlinePong = () => {
           }
           break;
         case "error":
+          if (message.code === "resume_pending") {
+            if (reconnect.current) {
+              closeConnection();
+              scheduleReconnect();
+            }
+            break;
+          }
+          if (message.code === "resume_unavailable") {
+            resumeUnavailable();
+            break;
+          }
+          stopReconnecting();
+          rememberMatch(null);
           buffer.current = null;
           if (message.code === "match_save_failed") {
             setStatus({ type: "saveFailed" });
             break;
           }
-          connection.current = null;
           setGameState(undefined);
-          socket.close();
+          closeConnection();
           setStatus({ type: "error", code: message.code });
           break;
         case "end":
-          connection.current = null;
+          stopReconnecting();
+          rememberMatch(null);
           buffer.current = null;
-          socket.close();
+          closeConnection();
           setStatus({ type: "finished", score: message.score, won: message.winner === side });
           break;
       }
     };
+  }
+
+  const restoreMatch = useEffectEvent(startReconnecting);
+
+  useEffect(() => {
+    restoreMatch();
+    return () => {
+      stopReconnecting();
+      closeConnection();
+    };
+  }, [stopReconnecting, closeConnection]);
+
+  const join = () => {
+    if (connection.current || match.current) return;
+    inputSequence.current = 0;
+    setGameState(undefined);
+    setStatus({ type: "connecting" });
+    openSocket();
   };
 
   const leave = () => {
-    const socket = connection.current;
-    connection.current = null;
-    buffer.current = null;
-    if (socket?.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify({ type: "leave" }));
+    if (reconnect.current || (match.current && connection.current?.readyState !== WebSocket.OPEN)) {
+      return;
     }
-    socket?.close();
+    stopReconnecting();
+    rememberMatch(null);
+    buffer.current = null;
+    closeConnection(true);
     setGameState(undefined);
     setStatus({ type: "idle" });
   };
