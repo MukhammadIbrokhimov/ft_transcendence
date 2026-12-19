@@ -47,7 +47,7 @@ def test_first_login_creates_the_user(client: Client, monkeypatch: pytest.Monkey
     r = client.get(f"/api/auth/github/callback?code=abc&state={state}")
 
     assert r.status_code == 302
-    assert r["Location"] == "/"
+    assert r["Location"] == "/profile"
     user = User.objects.get(github_id=12345)
     assert user.username == "ana-gh"
     assert user.email == "ana@example.com"
@@ -73,7 +73,7 @@ def test_wrong_state_is_rejected(client: Client, monkeypatch: pytest.MonkeyPatch
 
     r = client.get("/api/auth/github/callback?code=abc&state=attacker-state")
 
-    assert r["Location"] == "/?github_error=state"
+    assert r["Location"] == "/login?github_error=state"
     assert not User.objects.exists()
     assert client.get("/api/auth/me").status_code == 204
 
@@ -84,7 +84,7 @@ def test_callback_without_login_first_is_rejected(
 ) -> None:
     fake_github(monkeypatch, ANA_GH)
     r = client.get("/api/auth/github/callback?code=abc&state=anything")
-    assert r["Location"] == "/?github_error=state"
+    assert r["Location"] == "/login?github_error=state"
 
 
 @pytest.mark.django_db
@@ -112,7 +112,7 @@ def test_email_of_another_account_is_not_linked(
 
     r = client.get(f"/api/auth/github/callback?code=abc&state={state}")
 
-    assert r["Location"] == "/?github_error=email_taken"
+    assert r["Location"] == "/login?github_error=email_taken"
     assert not User.objects.filter(github_id=12345).exists()
 
 
@@ -128,4 +128,15 @@ def test_broken_github_reply_is_an_error(client: Client, monkeypatch: pytest.Mon
     r = client.get(f"/api/auth/github/callback?code=abc&state={state}")
 
     assert r.status_code == 302
-    assert r["Location"] == "/?github_error=github"
+    assert r["Location"] == "/login?github_error=github"
+
+
+@pytest.mark.django_db
+def test_user_denied_access(client: Client) -> None:
+    state = start_login(client)
+
+    r = client.get(f"/api/auth/github/callback?error=access_denied&state={state}")
+
+    assert r.status_code == 302
+    assert r["Location"] == "/login?github_error=access_denied"
+    assert "_auth_user_id" not in client.session
