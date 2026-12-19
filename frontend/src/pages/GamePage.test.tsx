@@ -1,8 +1,11 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { GameSnapshot } from "../game/interpolation";
 import "../i18n";
 import GamePage from "./GamePage";
+
+const matchStorageKey = "pong.activeMatch";
 
 class TestSocket {
   static OPEN = 1;
@@ -38,7 +41,11 @@ const snapshot = (sequence: number, x: number): GameSnapshot => ({
   },
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  sessionStorage.removeItem(matchStorageKey);
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 it("renders local snapshots, handles completion, and cleans up before another match", () => {
   const requestFrame = vi.fn<(callback: FrameRequestCallback) => number>().mockReturnValue(1);
@@ -130,7 +137,7 @@ it("plays ordered snapshots and sends sequenced input on the assigned side", () 
   act(() => socket.onopen?.());
   expect(JSON.parse(socket.send.mock.calls[0][0])).toEqual({ type: "join", mode: "online" });
 
-  act(() => socket.receive({ type: "matched", side: "right" }));
+  act(() => socket.receive({ type: "matched", side: "right", match_id: 1 }));
   fireEvent.keyDown(window, { key: "ArrowDown" });
   fireEvent.keyDown(window, { key: "ArrowDown", repeat: true });
   fireEvent.keyUp(window, { key: "ArrowDown" });
@@ -157,11 +164,12 @@ it("plays ordered snapshots and sends sequenced input on the assigned side", () 
     fireEvent.keyDown(window, { key: "ArrowUp" });
   });
   expect(screen.getByRole("status")).toHaveTextContent("Waiting for an opponent");
+  expect(sessionStorage.getItem(matchStorageKey)).toBeNull();
   expect(screen.queryByTestId("pong-ball")).not.toBeInTheDocument();
   expect(cancelFrame).toHaveBeenCalled();
   expect(socket.send).toHaveBeenCalledTimes(4);
 
-  act(() => socket.receive({ type: "matched", side: "left" }));
+  act(() => socket.receive({ type: "matched", side: "left", match_id: 2 }));
   fireEvent.keyDown(window, { key: "ArrowUp" });
   expect(socket.send.mock.calls.slice(4).map(([data]) => JSON.parse(data))).toEqual([
     { type: "input", left: 0, right: 0, input_seq: 3 },
@@ -169,18 +177,7 @@ it("plays ordered snapshots and sends sequenced input on the assigned side", () 
   ]);
 });
 
-it.each([
-  {
-    event: "a socket close",
-    disconnect: (socket: TestSocket) => socket.onclose?.(),
-    status: "The connection closed.",
-  },
-  {
-    event: "a server error",
-    disconnect: (socket: TestSocket) => socket.receive({ type: "error", code: "already_in_match" }),
-    status: "Your account is already playing a match.",
-  },
-])("clears the board and score after $event during a match", ({ disconnect, status }) => {
+it("clears the board and score after a queue error during a match", () => {
   const requestFrame = vi.fn<(callback: FrameRequestCallback) => number>().mockReturnValue(1);
   vi.stubGlobal("WebSocket", TestSocket);
   vi.stubGlobal("requestAnimationFrame", requestFrame);
@@ -191,7 +188,7 @@ it.each([
   const socket = TestSocket.last;
   act(() => socket.onopen?.());
   act(() => {
-    socket.receive({ type: "matched", side: "left" });
+    socket.receive({ type: "matched", side: "left", match_id: 1 });
     socket.receive(snapshot(0, 100));
   });
   const renderFrame = requestFrame.mock.lastCall?.[0];
@@ -200,14 +197,222 @@ it.each([
   expect(screen.getByText("0 – 0")).toBeInTheDocument();
 
   act(() => {
-    disconnect(socket);
+    socket.receive({ type: "error", code: "already_in_match" });
     renderFrame?.(performance.now());
   });
 
-  expect(screen.getByRole("status")).toHaveTextContent(status);
+  expect(screen.getByRole("status")).toHaveTextContent("Your account is already playing a match.");
+  expect(sessionStorage.getItem(matchStorageKey)).toBeNull();
   expect(screen.queryByTestId("pong-ball")).not.toBeInTheDocument();
   expect(screen.queryByText("0 – 0")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Find an opponent" })).toBeEnabled();
+});
+
+const startReconnectableMatch = () => {
+  vi.useFakeTimers();
+  const requestFrame = vi.fn<(callback: FrameRequestCallback) => number>().mockReturnValue(1);
+  const cancelFrame = vi.fn();
+  vi.stubGlobal("WebSocket", TestSocket);
+  vi.stubGlobal("requestAnimationFrame", requestFrame);
+  vi.stubGlobal("cancelAnimationFrame", cancelFrame);
+
+  const { unmount } = render(<GamePage />);
+  fireEvent.click(screen.getByRole("button", { name: "Find an opponent" }));
+  const socket = TestSocket.last;
+  act(() => socket.onopen?.());
+  act(() => {
+    socket.receive({ type: "matched", side: "left", match_id: 17 });
+    socket.receive(snapshot(0, 100));
+  });
+  act(() => requestFrame.mock.lastCall?.[0](performance.now()));
+  return { socket, requestFrame, cancelFrame, unmount };
+};
+
+const advanceTime = (milliseconds: number) => {
+  act(() => {
+    vi.advanceTimersByTime(milliseconds);
+  });
+};
+
+it("reconnects to the same match and waits for both players before restoring input", () => {
+  const { socket, requestFrame, cancelFrame } = startReconnectableMatch();
+  const renderFrame = requestFrame.mock.lastCall?.[0];
+  socket.send.mockClear();
+
+  act(() => {
+    socket.onclose?.();
+    fireEvent.keyDown(window, { key: "ArrowUp" });
+    renderFrame?.(performance.now() + 100);
+  });
+  expect(screen.getByRole("status")).toHaveTextContent("Reconnecting");
+  expect(screen.queryByRole("button", { name: "Leave" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Find an opponent" })).not.toBeInTheDocument();
+  expect(screen.getByTestId("pong-ball")).toHaveStyle({ left: "12.5%" });
+  expect(cancelFrame).toHaveBeenCalled();
+  expect(socket.send).not.toHaveBeenCalled();
+
+  advanceTime(500);
+  const pendingSocket = TestSocket.last;
+  act(() => pendingSocket.onopen?.());
+  expect(pendingSocket.send).toHaveBeenCalledExactlyOnceWith(
+    JSON.stringify({ type: "resume", match_id: 17 }),
+  );
+  act(() => pendingSocket.receive({ type: "error", code: "resume_pending" }));
+  expect(pendingSocket.close).toHaveBeenCalledOnce();
+  expect(screen.getByRole("status")).toHaveTextContent("Reconnecting");
+  expect(screen.queryByRole("button", { name: "Leave" })).not.toBeInTheDocument();
+
+  advanceTime(500);
+  const resumedSocket = TestSocket.last;
+  expect(resumedSocket).not.toBe(pendingSocket);
+  act(() => resumedSocket.onopen?.());
+  expect(resumedSocket.send).toHaveBeenCalledExactlyOnceWith(
+    JSON.stringify({ type: "resume", match_id: 17 }),
+  );
+
+  act(() => resumedSocket.receive({ type: "paused" }));
+  advanceTime(15_000);
+  expect(TestSocket.last).toBe(resumedSocket);
+  expect(resumedSocket.close).not.toHaveBeenCalled();
+  expect(screen.getByRole("status")).toHaveTextContent("Match paused.");
+  expect(screen.getByTestId("pong-ball")).toHaveStyle({ left: "12.5%" });
+
+  act(() => {
+    resumedSocket.receive({ type: "resumed", side: "left", input_ack: 9 });
+    resumedSocket.receive(snapshot(1, 200));
+  });
+  act(() => requestFrame.mock.lastCall?.[0](performance.now()));
+  expect(screen.getByRole("status")).toHaveTextContent("You play on the left.");
+  expect(screen.getByTestId("pong-ball")).toHaveStyle({ left: "25%" });
+  fireEvent.keyDown(window, { key: "ArrowUp" });
+  expect(resumedSocket.send.mock.calls.slice(1).map(([data]) => JSON.parse(data))).toEqual([
+    { type: "input", left: 0, right: 0, input_seq: 10 },
+    { type: "input", left: -1, right: 0, input_seq: 11 },
+  ]);
+});
+
+it.each(["deadline", "server rejection"])("stops trying to resume after %s", (termination) => {
+  const { socket } = startReconnectableMatch();
+  act(() => socket.onclose?.());
+
+  if (termination === "server rejection") {
+    advanceTime(500);
+    const resumedSocket = TestSocket.last;
+    act(() => resumedSocket.onopen?.());
+    act(() => resumedSocket.receive({ type: "error", code: "resume_unavailable" }));
+  } else {
+    advanceTime(14_999);
+    expect(screen.getByRole("status")).toHaveTextContent("Reconnecting");
+    advanceTime(1);
+  }
+
+  const lastSocket = TestSocket.last;
+  expect(lastSocket.close).toHaveBeenCalledOnce();
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "The match is no longer available to rejoin.",
+  );
+  expect(sessionStorage.getItem(matchStorageKey)).toBeNull();
+  expect(screen.getByRole("button", { name: "Find an opponent" })).toBeEnabled();
+  advanceTime(15_000);
+  expect(TestSocket.last).toBe(lastSocket);
+});
+
+it("resumes the stored match automatically after the game page reloads", () => {
+  const { socket, unmount } = startReconnectableMatch();
+  expect(JSON.parse(sessionStorage.getItem(matchStorageKey) ?? "null")).toEqual({
+    id: 17,
+    side: "left",
+  });
+  socket.send.mockClear();
+  unmount();
+  expect(socket.close).toHaveBeenCalledOnce();
+  expect(socket.send).not.toHaveBeenCalled();
+
+  render(
+    <StrictMode>
+      <GamePage />
+    </StrictMode>,
+  );
+  expect(screen.getByRole("status")).toHaveTextContent("Reconnecting");
+  expect(screen.queryByRole("button", { name: "Leave" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Find an opponent" })).not.toBeInTheDocument();
+
+  advanceTime(500);
+  const resumedSocket = TestSocket.last;
+  expect(resumedSocket).not.toBe(socket);
+  act(() => resumedSocket.onopen?.());
+  expect(resumedSocket.send).toHaveBeenCalledExactlyOnceWith(
+    JSON.stringify({ type: "resume", match_id: 17 }),
+  );
+  act(() => resumedSocket.receive({ type: "resumed", side: "left", input_ack: 9 }));
+  expect(screen.getByRole("status")).toHaveTextContent("You play on the left.");
+  expect(screen.getByRole("button", { name: "Leave" })).toBeEnabled();
+  expect(JSON.parse(sessionStorage.getItem(matchStorageKey) ?? "null")).toEqual({
+    id: 17,
+    side: "left",
+  });
+  fireEvent.keyDown(window, { key: "ArrowUp" });
+  expect(resumedSocket.send.mock.calls.slice(1).map(([data]) => JSON.parse(data))).toEqual([
+    { type: "input", left: 0, right: 0, input_seq: 10 },
+    { type: "input", left: -1, right: 0, input_seq: 11 },
+  ]);
+
+  act(() => resumedSocket.receive({ type: "end", winner: "left", score: { left: 5, right: 2 } }));
+  expect(screen.getByRole("status")).toHaveTextContent("You won.");
+  expect(sessionStorage.getItem(matchStorageKey)).toBeNull();
+});
+
+it("preserves the original reconnect deadline across a page reload", () => {
+  const { socket, unmount } = startReconnectableMatch();
+  const reconnectUntil = Date.now() + 15_000;
+  act(() => socket.onclose?.());
+  expect(JSON.parse(sessionStorage.getItem(matchStorageKey) ?? "null")).toEqual({
+    id: 17,
+    side: "left",
+    reconnectUntil,
+  });
+
+  advanceTime(10_000);
+  unmount();
+  render(<GamePage />);
+  expect(screen.getByRole("status")).toHaveTextContent("Reconnecting");
+  advanceTime(4_999);
+  expect(screen.getByRole("status")).toHaveTextContent("Reconnecting");
+  advanceTime(1);
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "The match is no longer available to rejoin.",
+  );
+  expect(sessionStorage.getItem(matchStorageKey)).toBeNull();
+  expect(screen.getByRole("button", { name: "Find an opponent" })).toBeEnabled();
+  const lastSocket = TestSocket.last;
+  advanceTime(15_000);
+  expect(TestSocket.last).toBe(lastSocket);
+});
+
+it("pauses for a disconnected opponent and still allows an immediate leave", () => {
+  const { socket } = startReconnectableMatch();
+  socket.send.mockClear();
+  act(() => socket.receive({ type: "paused" }));
+  advanceTime(1_000);
+  expect(TestSocket.last).toBe(socket);
+  expect(screen.getByRole("status")).toHaveTextContent("Match paused.");
+  expect(screen.getByTestId("pong-ball")).toHaveStyle({ left: "12.5%" });
+
+  fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+  expect(socket.send).toHaveBeenCalledExactlyOnceWith(JSON.stringify({ type: "leave" }));
+  expect(sessionStorage.getItem(matchStorageKey)).toBeNull();
+  expect(socket.close).toHaveBeenCalledOnce();
+  act(() => socket.onclose?.());
+  advanceTime(15_000);
+  expect(TestSocket.last).toBe(socket);
+});
+
+it("cancels a scheduled reconnect when the game page unmounts", () => {
+  const { socket, unmount } = startReconnectableMatch();
+  act(() => socket.onclose?.());
+  unmount();
+  advanceTime(15_000);
+  expect(TestSocket.last).toBe(socket);
 });
 
 it("keeps the match connection open to retry saving the result", () => {
@@ -222,7 +427,7 @@ it("keeps the match connection open to retry saving the result", () => {
   const socket = TestSocket.last;
   act(() => socket.onopen?.());
   act(() => {
-    socket.receive({ type: "matched", side: "left" });
+    socket.receive({ type: "matched", side: "left", match_id: 1 });
     socket.receive(snapshot(0, 100));
   });
   const renderFrame = requestFrame.mock.lastCall?.[0];
@@ -277,7 +482,7 @@ it("preserves typing and shortcuts while releasing held Pong keys", () => {
   fireEvent.click(screen.getByRole("button", { name: "Find an opponent" }));
   const socket = TestSocket.last;
   act(() => socket.onopen?.());
-  act(() => socket.receive({ type: "matched", side: "right" }));
+  act(() => socket.receive({ type: "matched", side: "right", match_id: 1 }));
   socket.send.mockClear();
 
   const dispatchKey = (

@@ -58,15 +58,22 @@ const GamePage = () => {
   const { t } = useTranslation();
   const { status, gameState, join, leave, retrySave } = useOnlinePong();
 
-  const canLeave = ["connecting", "waiting", "playing", "localPlaying"].includes(status.type);
+  const canLeave = ["connecting", "waiting", "playing", "paused", "localPlaying"].includes(
+    status.type,
+  );
+
   const score =
     status.type === "finished" || status.type === "localFinished" ? status.score : gameState?.score;
+
   let statusText = "";
 
   switch (status.type) {
     case "connecting":
     case "waiting":
     case "disconnected":
+    case "paused":
+    case "reconnecting":
+    case "resumeUnavailable":
       statusText = t(`pages.game.${status.type}`);
       break;
 
@@ -116,7 +123,7 @@ const GamePage = () => {
           <button className={buttonClassName} onClick={leave} type="button">
             {t("pages.game.leave")}
           </button>
-        ) : (
+        ) : status.type !== "reconnecting" ? (
           <div className="flex flex-wrap gap-2">
             <button className={buttonClassName} onClick={() => join("local")} type="button">
               {t("pages.game.local")}
@@ -125,7 +132,7 @@ const GamePage = () => {
               {t("pages.game.join")}
             </button>
           </div>
-        )}
+        ) : null}
       </div>
 
       <p className="text-text-muted" role="status">
@@ -138,9 +145,10 @@ const GamePage = () => {
         </p>
       )}
 
-      {(status.type === "playing" || status.type === "localPlaying" || gameState) && (
-        <GameBoard state={gameState} label={t("pages.game.title")} />
-      )}
+      {(status.type === "playing" ||
+        status.type === "localPlaying" ||
+        status.type === "paused" ||
+        gameState !== undefined) && <GameBoard state={gameState} label={t("pages.game.title")} />}
     </div>
   );
 };

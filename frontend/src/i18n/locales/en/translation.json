@@ -32,6 +32,9 @@
       "connecting": "Connecting…",
       "waiting": "Waiting for an opponent…",
       "disconnected": "The connection closed. Try again.",
+      "paused": "Match paused. Waiting for the other player to reconnect…",
+      "reconnecting": "Connection lost. Reconnecting…",
+      "resumeUnavailable": "The match is no longer available to rejoin.",
       "leftControls": "You play on the left. Move with ↑ and ↓ or W and S.",
       "rightControls": "You play on the right. Move with ↑ and ↓ or W and S.",
       "already_queued": "Your account is already in the queue.",
@@ -69,7 +72,16 @@
     "password": "Password",
     "login": "Login",
     "dontHaveAccount": "Don't have an account?",
-    "signup": "Signup"
+    "signup": "Signup",
+    "github": "Login with GitHub",
+    "githubErrors": {
+      "access_denied": "GitHub login was cancelled.",
+      "state": "Your GitHub login expired or was interrupted. Please try again.",
+      "email_taken": "An account with that email already exists. Log in with your password.",
+      "no_email": "Your GitHub account has no verified email. Verify one on GitHub and try again.",
+      "github": "We could not reach GitHub. Please try again later.",
+      "disabled": "GitHub login is not available right now. Log in with your email instead."
+    }
   },
   "signup": {
     "title": "Signup",

@@ -40,6 +40,15 @@ https_only() {
 
     curl -skI --max-time 5 "$base/" | grep -qi '^strict-transport-security:' || fail "no HSTS header"
 
+    # SCRUM-88: Django and nginx both set these; each must reach the browser once.
+    for path in /api/health /; do
+        headers=$(curl -skI --max-time 5 "$base$path")
+        for h in strict-transport-security x-content-type-options x-frame-options referrer-policy; do
+            n=$(echo "$headers" | grep -ci "^$h:")
+            [ "$n" = "1" ] || fail "$path sends $h $n times, expected 1"
+        done
+    done
+
     # Channels rejects an anonymous socket with 403; nginx alone would give 404 or 502.
     ws=$(curl -sk --http1.1 --max-time 5 -o /dev/null -w '%{http_code}' \
         -H "Origin: $base" -H "Connection: Upgrade" -H "Upgrade: websocket" \

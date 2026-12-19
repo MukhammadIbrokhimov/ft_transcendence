@@ -32,6 +32,9 @@
       "connecting": "Verbindung wird aufgebaut…",
       "waiting": "Warte auf einen Gegner…",
       "disconnected": "Die Verbindung wurde geschlossen. Versuch es erneut.",
+      "paused": "Match pausiert. Warte, bis sich dein Gegner wieder verbindet…",
+      "reconnecting": "Verbindung unterbrochen. Versuche, sie wiederherzustellen…",
+      "resumeUnavailable": "Du kannst diesem Match nicht mehr beitreten.",
       "leftControls": "Du spielst links. Bewege den Schläger mit ↑ und ↓ oder W und S.",
       "rightControls": "Du spielst rechts. Bewege den Schläger mit ↑ und ↓ oder W und S.",
       "already_queued": "Dein Konto ist bereits in der Warteschlange.",
@@ -69,7 +72,16 @@
     "password": "Passwort",
     "login": "Einloggen",
     "dontHaveAccount": "Haben Sie keinen Account?",
-    "signup": "Registrieren"
+    "signup": "Registrieren",
+    "github": "Einloggen mit GitHub",
+    "githubErrors": {
+      "access_denied": "Die GitHub-Anmeldung wurde abgebrochen.",
+      "state": "Ihre GitHub-Anmeldung ist abgelaufen oder wurde unterbrochen. Bitte versuchen Sie es erneut.",
+      "email_taken": "Ein Konto mit dieser E-Mail-Adresse existiert bereits. Melden Sie sich mit Ihrem Passwort an.",
+      "no_email": "Ihr GitHub-Konto verfügt über keine verifizierte E-Mail-Adresse. Verifizieren Sie eine auf GitHub und versuchen Sie es erneut.",
+      "github": "Wir konnten GitHub nicht erreichen. Bitte versuchen Sie es später erneut.",
+      "disabled": "Die GitHub-Anmeldung ist derzeit nicht verfügbar. Melden Sie sich stattdessen mit Ihrer E-Mail-Adresse an."
+    }
   },
   "signup": {
     "title": "Registrieren",
