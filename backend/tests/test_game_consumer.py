@@ -1,6 +1,7 @@
 # mypy: disable-error-code="no-untyped-call"
 import asyncio
 import json
+from math import hypot
 from typing import cast
 
 import pytest
@@ -9,12 +10,28 @@ from django.contrib.auth.models import AnonymousUser
 from django.db import OperationalError
 from django.test import override_settings
 
+from game_engine.settings import DEFAULT_SETTINGS, GameSettings
 from game_engine.state import Player
 from game_server.consumer import GameConsumer
-from game_server.matchmaking import MatchmakingQueue
+from game_server.matchmaking import MatchmakingQueue, WaitingPlayer
 from game_server.messages import MAX_INPUT_SEQ, InputAck, ServerMessage, StateMessage
 from users.models import Match, PlayerStats, User
 from users.services import finish_match
+
+CUSTOM_SETTINGS: dict[str, object] = {
+    "ball_speed": 8,
+    "paddle_height": 150,
+    "power_ups": True,
+    "map": "wide",
+}
+CUSTOM_GAME_SETTINGS = GameSettings(
+    width=960,
+    height=480,
+    ball_speed=8.0,
+    paddle_height=150,
+    power_ups=True,
+    map="wide",
+)
 
 
 @pytest.fixture
@@ -76,6 +93,7 @@ async def join_game(
     assert message["type"] == "state"
     assert "state_seq" not in message
     assert "input_ack" not in message
+    assert message["state"]["settings"] == DEFAULT_SETTINGS.to_state()
 
 
 async def receive_end(
@@ -510,7 +528,7 @@ def test_online_matchmaking(
 
         await send_message(
             right_socket,
-            {"type": "join", "mode": "online"},
+            {"type": "join", "mode": "online", "settings": {}},
         )
 
         response = await left_socket.receive_output()
@@ -532,6 +550,7 @@ def test_online_matchmaking(
 
         assert left_state["type"] == "state"
         assert left_state == right_state
+        assert left_state["state"]["settings"] == DEFAULT_SETTINGS.to_state()
 
         # The left player must not control the right paddle.
         await send_message(
@@ -651,6 +670,38 @@ def isolated_matchmaking(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(GameConsumer, "online_rooms", {})
 
 
+@pytest.mark.usefixtures("isolated_matchmaking")
+def test_invalid_settings_send_waits_for_matchmaking_lock(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def run() -> None:
+        consumer = GameConsumer()
+        consumer.channel_name = "waiting_channel"
+        consumer.waiting = True
+        player = WaitingPlayer(user=User(id=1), channel_name=consumer.channel_name)
+        assert GameConsumer.matchmaking.join(player) == "queued"
+        GameConsumer.waiting_consumers[consumer.channel_name] = consumer
+
+        async def closed_send(message: ServerMessage) -> None:
+            assert message == {"type": "error", "code": "invalid_settings"}
+            raise OSError("Socket closed during settings error")
+
+        monkeypatch.setattr(consumer, "send_json", closed_send)
+        async with GameConsumer.matchmaking_lock:
+            request = asyncio.create_task(
+                consumer.receive_json({"type": "join", "mode": "online", "settings": None})
+            )
+            await asyncio.sleep(0)
+            assert not request.done()
+            assert consumer.channel_name in GameConsumer.waiting_consumers
+            assert len(GameConsumer.matchmaking) == 1
+
+        await asyncio.wait_for(request, timeout=1)
+        assert not consumer.waiting
+        assert not GameConsumer.waiting_consumers
+        assert len(GameConsumer.matchmaking) == 0
+
+    asyncio.run(run())
+
+
 async def connect_online_match(
     player: User,
     opponent: User,
@@ -691,6 +742,157 @@ async def receive_state_with_ack(
             assert message["type"] == "state"
             if message["input_ack"] == expected_ack:
                 return message
+
+
+@override_settings(
+    CHANNEL_LAYERS={
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer",
+        }
+    }
+)
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("isolated_matchmaking")
+def test_join_validates_settings_before_starting_a_game(player: User) -> None:
+    async def run() -> None:
+        consumer, communicator = await connect_player(player)
+        invalid_settings: tuple[object, ...] = (
+            None,
+            [],
+            {"ball_speed": True},
+            {"ball_speed": 11},
+            {"paddle_height": 100.5},
+            {"power_ups": "true"},
+            {"map": "unknown"},
+            {"width": 960},
+        )
+
+        for mode in ("local", "online"):
+            for settings in invalid_settings:
+                await send_message(
+                    communicator, {"type": "join", "mode": mode, "settings": settings}
+                )
+                assert await receive_control_message(communicator) == {
+                    "type": "error",
+                    "code": "invalid_settings",
+                }
+                assert not consumer.waiting
+                assert consumer.room.match_id is None
+                assert consumer.room.loop_task is None
+
+        assert len(GameConsumer.matchmaking) == 0
+        assert not GameConsumer.active_user_ids
+        assert not await Match.objects.aexists()
+
+        await send_message(
+            communicator,
+            {"type": "join", "mode": "local", "settings": CUSTOM_SETTINGS},
+        )
+        response = await communicator.receive_output()
+        message = json.loads(response["text"])
+        assert message["type"] == "state"
+        assert message["state"]["settings"] == CUSTOM_GAME_SETTINGS.to_state()
+
+        engine = consumer.room.engine
+        assert engine.settings == CUSTOM_GAME_SETTINGS
+        assert (engine.width, engine.height) == (960, 480)
+        assert engine.left_paddle.height == engine.right_paddle.height == 150
+        assert hypot(engine.ball.vx, engine.ball.vy) == pytest.approx(8.0)
+        await send_message(communicator, {"type": "join", "mode": "local", "settings": {}})
+        await send_message(communicator, {"type": "leave"})
+        await receive_end(communicator)
+        assert consumer.room.engine is engine
+        assert engine.settings == CUSTOM_GAME_SETTINGS
+        await disconnect_player(communicator)
+
+    asyncio.run(run())
+    assert Match.objects.count() == 1
+    assert Match.objects.get().status == Match.Status.FINISHED
+
+
+@override_settings(
+    CHANNEL_LAYERS={
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer",
+        }
+    }
+)
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("isolated_matchmaking")
+def test_online_settings_match_and_survive_reconnection(player: User, opponent: User) -> None:
+    custom_opponent = User.objects.create_user(
+        username="custom_opponent", email="custom@example.com", display_name="Custom Opponent"
+    )
+
+    async def run() -> None:
+        default, default_socket = await connect_player(player)
+        left, left_socket = await connect_player(opponent)
+        right, right_socket = await connect_player(custom_opponent)
+
+        await send_message(default_socket, {"type": "join", "mode": "online"})
+        assert await receive_control_message(default_socket) == {"type": "waiting"}
+
+        join_message: dict[str, object] = {
+            "type": "join",
+            "mode": "online",
+            "settings": CUSTOM_SETTINGS,
+        }
+        await send_message(left_socket, join_message)
+        assert await receive_control_message(left_socket) == {"type": "waiting"}
+        assert default.waiting and left.waiting
+        assert len(GameConsumer.matchmaking) == 2
+        assert not await Match.objects.aexists()
+
+        await send_message(right_socket, join_message)
+        assert await receive_control_message(left_socket) == matched_message(
+            "left", left.room.match_id
+        )
+        assert await receive_control_message(right_socket) == matched_message(
+            "right", right.room.match_id
+        )
+        room = left.room
+        match_id = room.match_id
+        assert match_id is not None
+        assert right.room is room
+        assert default.waiting
+        assert default.room.match_id is None
+        assert len(GameConsumer.matchmaking) == 1
+        assert room.engine.settings == CUSTOM_GAME_SETTINGS
+
+        for socket in (left_socket, right_socket):
+            snapshot = await receive_state_with_ack(socket, {"left": None, "right": None})
+            assert snapshot["state"]["settings"] == CUSTOM_GAME_SETTINGS.to_state()
+
+        await disconnect_player(right_socket)
+        assert await receive_control_message(left_socket) == {"type": "paused"}
+        resumed, resumed_socket = await connect_player(custom_opponent)
+        await send_message(resumed_socket, {"type": "resume", "match_id": match_id})
+        assert await receive_control_message(resumed_socket) == {
+            "type": "resumed",
+            "side": "right",
+            "input_ack": None,
+        }
+        assert await receive_control_message(left_socket) == {
+            "type": "resumed",
+            "side": "left",
+            "input_ack": None,
+        }
+        assert resumed.room is room
+        snapshot = await receive_state_with_ack(resumed_socket, {"left": None, "right": None})
+        assert snapshot["state"]["settings"] == CUSTOM_GAME_SETTINGS.to_state()
+
+        await send_message(resumed_socket, {"type": "leave"})
+        await receive_end(left_socket)
+        await disconnect_player(left_socket)
+        await disconnect_player(resumed_socket)
+        await disconnect_player(default_socket)
+        assert not len(GameConsumer.matchmaking)
+        assert not GameConsumer.online_rooms
+        assert not GameConsumer.active_user_ids
+
+    asyncio.run(run())
+    assert Match.objects.count() == 1
+    assert Match.objects.get().status == Match.Status.FINISHED
 
 
 @override_settings(
@@ -1445,7 +1647,11 @@ def test_online_pairing_requeues_player_after_matched_send_failure(
         left, left_socket = await connect_player(player)
         right, right_socket = await connect_player(opponent)
 
-        join_message: dict[str, object] = {"type": "join", "mode": "online"}
+        join_message: dict[str, object] = {
+            "type": "join",
+            "mode": "online",
+            "settings": CUSTOM_SETTINGS,
+        }
         await send_message(left_socket, join_message)
         response = await left_socket.receive_output()
         assert json.loads(response["text"]) == {"type": "waiting"}
@@ -1501,6 +1707,9 @@ def test_online_pairing_requeues_player_after_matched_send_failure(
         assert json.loads(response["text"]) == matched_message("right", retry.room.match_id)
         assert remaining.room is retry.room
         assert remaining.room.match_id != cancelled.id
+        assert remaining.room.engine.settings == CUSTOM_GAME_SETTINGS
+        snapshot = await receive_state_with_ack(retry_socket, {"left": None, "right": None})
+        assert snapshot["state"]["settings"] == CUSTOM_GAME_SETTINGS.to_state()
 
         await send_message(retry_socket, {"type": "leave"})
         await receive_end(remaining_socket)

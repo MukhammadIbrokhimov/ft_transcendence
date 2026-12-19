@@ -2,55 +2,63 @@ import { useTranslation } from "react-i18next";
 import type { GameState } from "../game/interpolation";
 import { useOnlinePong } from "../game/useOnlinePong";
 
-const width = 800;
-const height = 600;
-const horizontal = (value: number) => `${(value / width) * 100}%`;
-const vertical = (value: number) => `${(value / height) * 100}%`;
+const GameBoard = ({ state, label }: { state: GameState | undefined; label: string }) => {
+  const {
+    width = 800,
+    height = 600,
+    paddle_width = 15,
+    paddle_height = 100,
+    ball_radius = 10,
+  } = state?.settings ?? {};
+  const horizontal = (value: number) => `${(value / width) * 100}%`;
+  const vertical = (value: number) => `${(value / height) * 100}%`;
 
-const GameBoard = ({ state, label }: { state: GameState | undefined; label: string }) => (
-  <div
-    aria-label={label}
-    className="relative aspect-[4/3] overflow-hidden rounded border border-border bg-background"
-    dir="ltr"
-    role="img"
-  >
-    <div className="absolute inset-y-0 left-1/2 border-l border-dashed border-border" />
-    {state && (
-      <>
-        <div
-          className="absolute rounded-sm bg-primary"
-          data-testid="pong-left-paddle"
-          style={{
-            left: horizontal(state.left_paddle.x),
-            top: vertical(state.left_paddle.y),
-            width: horizontal(15),
-            height: vertical(100),
-          }}
-        />
-        <div
-          className="absolute rounded-sm bg-secondary"
-          data-testid="pong-right-paddle"
-          style={{
-            left: horizontal(state.right_paddle.x),
-            top: vertical(state.right_paddle.y),
-            width: horizontal(15),
-            height: vertical(100),
-          }}
-        />
-        <div
-          className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-text"
-          data-testid="pong-ball"
-          style={{
-            left: horizontal(state.ball.x),
-            top: vertical(state.ball.y),
-            width: horizontal(20),
-            height: vertical(20),
-          }}
-        />
-      </>
-    )}
-  </div>
-);
+  return (
+    <div
+      aria-label={label}
+      className="relative overflow-hidden rounded border border-border bg-background"
+      style={{ aspectRatio: `${width} / ${height}` }}
+      dir="ltr"
+      role="img"
+    >
+      <div className="absolute inset-y-0 left-1/2 border-l border-dashed border-border" />
+      {state && (
+        <>
+          <div
+            className="absolute rounded-sm bg-primary"
+            data-testid="pong-left-paddle"
+            style={{
+              left: horizontal(state.left_paddle.x),
+              top: vertical(state.left_paddle.y),
+              width: horizontal(paddle_width),
+              height: vertical(paddle_height),
+            }}
+          />
+          <div
+            className="absolute rounded-sm bg-secondary"
+            data-testid="pong-right-paddle"
+            style={{
+              left: horizontal(state.right_paddle.x),
+              top: vertical(state.right_paddle.y),
+              width: horizontal(paddle_width),
+              height: vertical(paddle_height),
+            }}
+          />
+          <div
+            className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-text"
+            data-testid="pong-ball"
+            style={{
+              left: horizontal(state.ball.x),
+              top: vertical(state.ball.y),
+              width: horizontal(ball_radius * 2),
+              height: vertical(ball_radius * 2),
+            }}
+          />
+        </>
+      )}
+    </div>
+  );
+};
 
 const GamePage = () => {
   const { t } = useTranslation();
@@ -59,7 +67,7 @@ const GamePage = () => {
   const score = status.type === "finished" ? status.score : gameState?.score;
 
   let actionLabel = t(canLeave ? "pages.game.leave" : "pages.game.join");
-  let onAction = canLeave ? leave : join;
+  let onAction = canLeave ? leave : () => join();
   let statusText = "";
   switch (status.type) {
     case "connecting":

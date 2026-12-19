@@ -2,6 +2,23 @@ export type PlayerSide = "left" | "right";
 
 type Position = { x: number; y: number };
 
+export type GameSettings = {
+  width: number;
+  height: number;
+  ball_speed: number;
+  ball_radius: number;
+  paddle_width: number;
+  paddle_height: number;
+  paddle_speed: number;
+  paddle_inset: number;
+  power_ups: boolean;
+  map: "classic" | "wide";
+};
+
+export type GameCustomization = Partial<
+  Pick<GameSettings, "ball_speed" | "paddle_height" | "power_ups" | "map">
+>;
+
 export type GameState = {
   ball: Position;
   left_paddle: Position;
@@ -9,6 +26,7 @@ export type GameState = {
   score: Record<PlayerSide, number>;
   winner: PlayerSide | null;
   game_over: boolean;
+  settings?: GameSettings;
 };
 
 export type GameSnapshot = {
