@@ -4,6 +4,7 @@ import { useOnlinePong } from "../game/useOnlinePong";
 
 const width = 800;
 const height = 600;
+const buttonClassName = "rounded border border-border bg-primary px-4 py-2 font-semibold text-background disabled:opacity-60";
 const horizontal = (value: number) => `${(value / width) * 100}%`;
 const vertical = (value: number) => `${(value / height) * 100}%`;
 
@@ -104,7 +105,7 @@ const GamePage = () => {
 
         {status.type === "saveFailed" ? (
           <button
-            className="rounded border border-border bg-primary px-4 py-2 font-semibold text-background"
+            className={buttonClassName}
             onClick={retrySave}
             type="button"
           >
@@ -112,7 +113,7 @@ const GamePage = () => {
           </button>
         ) : status.type === "saving" ? (
           <button
-            className="rounded border border-border bg-primary px-4 py-2 font-semibold text-background"
+            className={buttonClassName}
             disabled
             type="button"
           >
@@ -120,7 +121,7 @@ const GamePage = () => {
           </button>
         ) : canLeave ? (
           <button
-            className="rounded border border-border bg-primary px-4 py-2 font-semibold text-background"
+            className={buttonClassName}
             onClick={leave}
             type="button"
           >
@@ -129,14 +130,14 @@ const GamePage = () => {
         ) : (
           <div className="flex flex-wrap gap-2">
             <button
-              className="rounded border border-border bg-primary px-4 py-2 font-semibold text-background"
+              className={buttonClassName}
               onClick={() => join("local")}
               type="button"
             >
               {t("pages.game.local")}
             </button>
             <button
-              className="rounded border border-border bg-primary px-4 py-2 font-semibold text-background"
+              className={buttonClassName}
               onClick={() => join("online")}
               type="button"
             >

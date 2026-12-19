@@ -48,9 +48,7 @@ const watchInput = (
     const directions = [...pressed.values()];
     const nextDirection = Number(directions.includes(1)) - Number(directions.includes(-1));
 
-    if (nextDirection === direction || socket.readyState !== WebSocket.OPEN) {
-      return;
-    }
+    if (nextDirection === direction || socket.readyState !== WebSocket.OPEN) return;
 
     const sequence = nextSequence();
     if (sequence === undefined) return;
@@ -85,6 +83,7 @@ const watchInput = (
       return;
     }
 
+    // Release a game key even if focus or modifiers changed while it was held.
     if (!isEditing && !hasModifier) event.preventDefault();
     sendDirection();
   };
@@ -156,6 +155,7 @@ const watchLocalInput = (socket: WebSocket) => {
       return;
     }
 
+    // Release a game key even if focus or modifiers changed while it was held.
     if (!isEditing && !hasModifier) event.preventDefault();
     sendInput();
   };
@@ -371,9 +371,7 @@ export const useOnlinePong = () => {
   const retrySave = () => {
     const socket = connection.current;
 
-    if (status.type !== "saveFailed" || socket?.readyState !== WebSocket.OPEN) {
-      return;
-    }
+    if (status.type !== "saveFailed" || socket?.readyState !== WebSocket.OPEN) return;
 
     socket.send(JSON.stringify({ type: "leave" }));
     setStatus({ type: "saving" });
