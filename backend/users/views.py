@@ -2,6 +2,7 @@ import secrets
 
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
+from django.db import transaction
 from django.db.models import Prefetch, Q
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
@@ -24,7 +25,7 @@ from rest_framework.response import Response
 from notifications.service import notify_user
 from users import github
 from users.friends import ordered_pair
-from users.models import Friendship, Match, MatchPlayer, PlayerStats, User
+from users.models import Friendship, Match, MatchPlayer, PlayerStats, Tournament, User
 from users.ranking import get_player_rank, ranked_player_stats
 from users.serializers import (
     FriendSerializer,
@@ -35,8 +36,11 @@ from users.serializers import (
     ProfileUpdateSerializer,
     PublicUserSerializer,
     SignupSerializer,
+    TournamentCreateSerializer,
+    TournamentSerializer,
     UserSerializer,
 )
+from users.tournaments import join_tournament, start_tournament
 
 
 def enforce_csrf(request: Request) -> None:
@@ -310,3 +314,63 @@ def leaderboard(request: Request) -> Response:
         )
 
     return paginator.get_paginated_response(LeaderboardSerializer(results, many=True).data)
+
+
+@extend_schema_view(
+    get=extend_schema(responses={200: TournamentSerializer(many=True)}),
+    post=extend_schema(request=TournamentCreateSerializer, responses={201: TournamentSerializer}),
+)
+@api_view(["GET", "POST"])
+def tournament_list_create(request: Request) -> Response:
+    assert isinstance(request.user, User)
+    if request.method == "GET":
+        tournaments = Tournament.objects.filter(state=Tournament.State.OPEN_REGISTRATION).order_by(
+            "-created_at"
+        )
+        return Response(TournamentSerializer(tournaments, many=True).data)
+    serializer = TournamentCreateSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    with transaction.atomic():
+        tournament = serializer.save()
+        join_tournament(tournament, request.user)
+    return Response(TournamentSerializer(tournament).data, status=status.HTTP_201_CREATED)
+
+
+@extend_schema(responses={200: TournamentSerializer})
+@api_view(["GET"])
+def tournament_detail(request: Request, tournament_id: int) -> Response:
+    tournament = get_object_or_404(Tournament, pk=tournament_id)
+    return Response(TournamentSerializer(tournament).data)
+
+
+@extend_schema(request=None, responses={200: TournamentSerializer})
+@api_view(["POST"])
+def tournament_join(request: Request, tournament_id: int) -> Response:
+    assert isinstance(request.user, User)
+    tournament = get_object_or_404(Tournament, pk=tournament_id)
+    try:
+        join_tournament(tournament, request.user)
+    except ValueError as error:
+        return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
+    tournament.refresh_from_db()
+    return Response(TournamentSerializer(tournament).data)
+
+
+@extend_schema(request=None, responses={200: TournamentSerializer})
+@api_view(["POST"])
+def tournament_start(request: Request, tournament_id: int) -> Response:
+    assert isinstance(request.user, User)
+    tournament = get_object_or_404(Tournament, pk=tournament_id)
+    creator = tournament.participants.order_by("registered_at", "id").first()
+    if creator is None or request.user != creator.user:
+        return Response(
+            {"detail": "Tournament can only be started by its creator"},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+    try:
+        start_tournament(tournament)
+    except ValueError as error:
+        return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
+    tournament.refresh_from_db()
+    return Response(TournamentSerializer(tournament).data)
