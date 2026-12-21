@@ -337,6 +337,7 @@ def test_finalists_are_told_when_final_is_ready(monkeypatch: pytest.MonkeyPatch)
     players = make_players(4)
     tournament = make_tournament(players, 4)
     start_tournament(tournament)
+    sent.clear()
     semifinals = list(tournament.matches.filter(round_number=1).order_by("id"))
     win(semifinals[0], 1)
     assert not sent
@@ -355,3 +356,46 @@ def test_finalists_are_told_when_final_is_ready(monkeypatch: pytest.MonkeyPatch)
             {"tournament_id": tournament.id, "match_id": final.id, "round_number": 2},
         ),
     ]
+
+
+@pytest.mark.django_db
+def test_first_round_players_are_told_at_start(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent: list[tuple[int, str, dict[str, Any]]] = []
+
+    def fake_notify(user_id: int, kind: str, data: dict[str, Any]) -> None:
+        sent.append((user_id, kind, data))
+
+    monkeypatch.setattr("users.tournaments.notify_user", fake_notify)
+    players = make_players(4)
+    tournament = make_tournament(players, 4)
+    start_tournament(tournament)
+    assert len(sent) == 4
+    notified = [user_id for user_id, kind, data in sent]
+    for player in players:
+        assert player.id in notified
+    for _user_id, kind, data in sent:
+        assert kind == "tournament_match_ready"
+        assert data["round_number"] == 1
+
+
+@pytest.mark.django_db
+def test_everyone_is_told_who_won(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent: list[tuple[int, str, dict[str, Any]]] = []
+
+    def fake_notify(user_id: int, kind: str, data: dict[str, Any]) -> None:
+        sent.append((user_id, kind, data))
+
+    monkeypatch.setattr("users.tournaments.notify_user", fake_notify)
+    players = make_players(4)
+    tournament = make_tournament(players, 4)
+    start_tournament(tournament)
+    semifinals = list(tournament.matches.filter(round_number=1).order_by("id"))
+    win(semifinals[0], 1)
+    win(semifinals[1], 2)
+    final = tournament.matches.get(round_number=2)
+    sent.clear()
+    win(final, 2)
+    assert len(sent) == 4
+    for _user_id, kind, data in sent:
+        assert kind == "tournament_finished"
+        assert data["winner_id"] == players[3].id

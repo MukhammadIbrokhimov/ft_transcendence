@@ -47,12 +47,19 @@ def start_tournament(tournament: Tournament) -> None:
             this_round.append(match)
         later_round = this_round
     for match, pair in zip(later_round, first_round(players), strict=True):
+        data = {
+            "tournament_id": tournament.id,
+            "match_id": match.id,
+            "round_number": match.round_number,
+        }
         MatchPlayer.objects.create(
             match=match, slot=1, player_type=MatchPlayer.PlayerType.USER, user_id=pair[0]
         )
         MatchPlayer.objects.create(
             match=match, slot=2, player_type=MatchPlayer.PlayerType.USER, user_id=pair[1]
         )
+        for user_id in pair:
+            notify_user(user_id, "tournament_match_ready", data)
     tournament.state = Tournament.State.STARTED
     tournament.save()
 
@@ -82,6 +89,9 @@ def advance_winner(finished_match: Match) -> None:
         tournament.state = Tournament.State.FINISHED
         tournament.winner_user_id = winner.user_id
         tournament.save()
+        data = {"tournament_id": tournament.id, "winner_id": winner.user_id}
+        for participant in tournament.participants.all():
+            notify_user(participant.user_id, "tournament_finished", data)
         return
     next_match = finished_match.next_match
     assert next_match is not None
