@@ -1,7 +1,11 @@
+from typing import Any
+
 import pytest
 from django.test import Client
+from django.utils import timezone
 
-from users.models import Tournament, User
+from users.models import Match, Tournament, User
+from users.services import finish_match
 from users.tournaments import first_round, join_tournament, round_sizes, start_tournament
 
 
@@ -24,6 +28,14 @@ def make_tournament(players: list[User], size: int) -> Tournament:
     for player in players:
         join_tournament(tournament, player)
     return tournament
+
+
+def win(match: Match, slot: int) -> None:
+    match.status = Match.Status.IN_PROGRESS
+    match.started_at = timezone.now()
+    match.save()
+    score1, score2 = (5, 3) if slot == 1 else (3, 5)
+    finish_match(match.id, score1, score2, Match.EndReason.SCORE)
 
 
 def test_first_round_with_4_players() -> None:
@@ -283,3 +295,63 @@ def test_last_join_response_says_closed(client: Client) -> None:
 
     assert r.status_code == 200
     assert r.json()["state"] == Tournament.State.CLOSED_REGISTRATION
+
+
+@pytest.mark.django_db
+def test_semifinal_winners_go_to_final() -> None:
+    players = make_players(4)
+    tournament = make_tournament(players, 4)
+    start_tournament(tournament)
+    semifinals = list(tournament.matches.filter(round_number=1).order_by("id"))
+    win(semifinals[0], 1)
+    win(semifinals[1], 2)
+    final = tournament.matches.get(round_number=2)
+    assert final.players.get(slot=1).user_id == players[0].id
+    assert final.players.get(slot=2).user_id == players[3].id
+
+
+@pytest.mark.django_db
+def test_final_winner_is_champion() -> None:
+    players = make_players(4)
+    tournament = make_tournament(players, 4)
+    start_tournament(tournament)
+    semifinals = list(tournament.matches.filter(round_number=1).order_by("id"))
+    win(semifinals[0], 2)
+    win(semifinals[1], 1)
+    final = tournament.matches.get(round_number=2)
+    win(final, 2)
+    tournament.refresh_from_db()
+    assert tournament.winner_user == players[2]
+    assert tournament.state == Tournament.State.FINISHED
+
+
+@pytest.mark.django_db
+def test_finalists_are_told_when_final_is_ready(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent: list[tuple[int, str, dict[str, Any]]] = []
+
+    def fake_notify(user_id: int, kind: str, data: dict[str, Any]) -> None:
+        sent.append((user_id, kind, data))
+
+    monkeypatch.setattr("users.tournaments.notify_user", fake_notify)
+
+    players = make_players(4)
+    tournament = make_tournament(players, 4)
+    start_tournament(tournament)
+    semifinals = list(tournament.matches.filter(round_number=1).order_by("id"))
+    win(semifinals[0], 1)
+    assert not sent
+    win(semifinals[1], 2)
+    final = tournament.matches.get(round_number=2)
+    assert len(sent) == 2
+    assert sent == [
+        (
+            players[0].id,
+            "tournament_match_ready",
+            {"tournament_id": tournament.id, "match_id": final.id, "round_number": 2},
+        ),
+        (
+            players[3].id,
+            "tournament_match_ready",
+            {"tournament_id": tournament.id, "match_id": final.id, "round_number": 2},
+        ),
+    ]

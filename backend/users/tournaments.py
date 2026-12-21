@@ -1,5 +1,6 @@
 from django.db import transaction
 
+from notifications.service import notify_user
 from users.models import Match, MatchPlayer, Tournament, TournamentParticipant, User
 
 
@@ -70,3 +71,34 @@ def join_tournament(tournament: Tournament, user: User) -> None:
     if tournament.participants.count() == tournament.number_of_players:
         tournament.state = Tournament.State.CLOSED_REGISTRATION
         tournament.save()
+
+
+def advance_winner(finished_match: Match) -> None:
+    tournament = finished_match.tournament
+    if tournament is None:
+        return
+    winner = finished_match.players.get(is_winner=True)
+    if finished_match.next_match_id is None:
+        tournament.state = Tournament.State.FINISHED
+        tournament.winner_user_id = winner.user_id
+        tournament.save()
+        return
+    next_match = finished_match.next_match
+    assert next_match is not None
+    previous = list(next_match.previous_matches.order_by("id").values_list("id", flat=True))
+    slot = 1 if previous[0] == finished_match.pk else 2
+    MatchPlayer.objects.create(
+        match=next_match,
+        slot=slot,
+        player_type=MatchPlayer.PlayerType.USER,
+        user_id=winner.user_id,
+    )
+    if next_match.players.count() == 2:
+        data = {
+            "tournament_id": tournament.id,
+            "match_id": next_match.id,
+            "round_number": next_match.round_number,
+        }
+        for player in next_match.players.all().order_by("slot"):
+            assert player.user_id is not None
+            notify_user(player.user_id, "tournament_match_ready", data)

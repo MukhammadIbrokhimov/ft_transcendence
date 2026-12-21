@@ -5,6 +5,7 @@ from django.db.models import F
 from django.utils import timezone
 
 from users.models import Match, MatchPlayer, PlayerStats, User
+from users.tournaments import advance_winner
 
 
 @dataclass(frozen=True)
@@ -192,6 +193,7 @@ def finish_match(
 
             PlayerStats.objects.filter(pk=stats.pk).update(**{field: F(field) + 1})
 
+    advance_winner(match)
     return match
 
 
