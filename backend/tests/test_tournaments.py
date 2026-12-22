@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -326,7 +327,10 @@ def test_final_winner_is_champion() -> None:
 
 
 @pytest.mark.django_db
-def test_finalists_are_told_when_final_is_ready(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_finalists_are_told_when_final_is_ready(
+    monkeypatch: pytest.MonkeyPatch,
+    django_capture_on_commit_callbacks: Callable[..., Any],
+) -> None:
     sent: list[tuple[int, str, dict[str, Any]]] = []
 
     def fake_notify(user_id: int, kind: str, data: dict[str, Any]) -> None:
@@ -339,9 +343,11 @@ def test_finalists_are_told_when_final_is_ready(monkeypatch: pytest.MonkeyPatch)
     start_tournament(tournament)
     sent.clear()
     semifinals = list(tournament.matches.filter(round_number=1).order_by("id"))
-    win(semifinals[0], 1)
+    with django_capture_on_commit_callbacks(execute=True):
+        win(semifinals[0], 1)
     assert not sent
-    win(semifinals[1], 2)
+    with django_capture_on_commit_callbacks(execute=True):
+        win(semifinals[1], 2)
     final = tournament.matches.get(round_number=2)
     assert len(sent) == 2
     assert sent == [
@@ -359,7 +365,9 @@ def test_finalists_are_told_when_final_is_ready(monkeypatch: pytest.MonkeyPatch)
 
 
 @pytest.mark.django_db
-def test_first_round_players_are_told_at_start(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_first_round_players_are_told_at_start(
+    monkeypatch: pytest.MonkeyPatch, django_capture_on_commit_callbacks: Callable[..., Any]
+) -> None:
     sent: list[tuple[int, str, dict[str, Any]]] = []
 
     def fake_notify(user_id: int, kind: str, data: dict[str, Any]) -> None:
@@ -368,7 +376,8 @@ def test_first_round_players_are_told_at_start(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr("users.tournaments.notify_user", fake_notify)
     players = make_players(4)
     tournament = make_tournament(players, 4)
-    start_tournament(tournament)
+    with django_capture_on_commit_callbacks(execute=True):
+        start_tournament(tournament)
     assert len(sent) == 4
     notified = [user_id for user_id, kind, data in sent]
     for player in players:
@@ -379,7 +388,10 @@ def test_first_round_players_are_told_at_start(monkeypatch: pytest.MonkeyPatch) 
 
 
 @pytest.mark.django_db
-def test_everyone_is_told_who_won(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_everyone_is_told_who_won(
+    monkeypatch: pytest.MonkeyPatch,
+    django_capture_on_commit_callbacks: Callable[..., Any],
+) -> None:
     sent: list[tuple[int, str, dict[str, Any]]] = []
 
     def fake_notify(user_id: int, kind: str, data: dict[str, Any]) -> None:
@@ -394,7 +406,8 @@ def test_everyone_is_told_who_won(monkeypatch: pytest.MonkeyPatch) -> None:
     win(semifinals[1], 2)
     final = tournament.matches.get(round_number=2)
     sent.clear()
-    win(final, 2)
+    with django_capture_on_commit_callbacks(execute=True):
+        win(final, 2)
     assert len(sent) == 4
     for _user_id, kind, data in sent:
         assert kind == "tournament_finished"
