@@ -1,7 +1,14 @@
+from typing import Any
+
 from django.db import transaction
 
 from notifications.service import notify_user
 from users.models import Match, MatchPlayer, Tournament, TournamentParticipant, User
+
+
+def _notify_all(user_ids: list[int], kind: str, data: dict[str, Any]) -> None:
+    for user_id in user_ids:
+        notify_user(user_id, kind, data)
 
 
 def first_round(players: list[int]) -> list[tuple[int, int]]:
@@ -58,8 +65,7 @@ def start_tournament(tournament: Tournament) -> None:
         MatchPlayer.objects.create(
             match=match, slot=2, player_type=MatchPlayer.PlayerType.USER, user_id=pair[1]
         )
-        for user_id in pair:
-            notify_user(user_id, "tournament_match_ready", data)
+        _notify_all(list(pair), "tournament_match_ready", data)
     tournament.state = Tournament.State.STARTED
     tournament.save()
 
@@ -90,8 +96,8 @@ def advance_winner(finished_match: Match) -> None:
         tournament.winner_user_id = winner.user_id
         tournament.save()
         data = {"tournament_id": tournament.id, "winner_id": winner.user_id}
-        for participant in tournament.participants.all():
-            notify_user(participant.user_id, "tournament_finished", data)
+        user_ids = list(tournament.participants.values_list("user_id", flat=True))
+        _notify_all(user_ids, "tournament_finished", data)
         return
     next_match = finished_match.next_match
     assert next_match is not None
@@ -109,6 +115,5 @@ def advance_winner(finished_match: Match) -> None:
             "match_id": next_match.id,
             "round_number": next_match.round_number,
         }
-        for player in next_match.players.all().order_by("slot"):
-            assert player.user_id is not None
-            notify_user(player.user_id, "tournament_match_ready", data)
+        user_ids = list(next_match.players.order_by("slot").values_list("user_id", flat=True))
+        _notify_all(user_ids, "tournament_match_ready", data)
