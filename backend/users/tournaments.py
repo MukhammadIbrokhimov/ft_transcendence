@@ -118,3 +118,16 @@ def advance_winner(finished_match: Match) -> None:
         }
         user_ids = list(next_match.players.order_by("slot").values_list("user_id", flat=True))
         transaction.on_commit(lambda: _notify_all(user_ids, "tournament_match_ready", data))
+
+
+def player_slot(match_id: int, user: User) -> int:
+    try:
+        match = Match.objects.get(pk=match_id)
+    except Match.DoesNotExist:
+        raise ValueError("Cannot join this match") from None
+    if match.tournament_id is None or match.status != Match.Status.PENDING:
+        raise ValueError("Cannot join this match")
+    seat = match.players.filter(user=user).first()
+    if match.players.count() != 2 or seat is None:
+        raise ValueError("Cannot join this match")
+    return seat.slot

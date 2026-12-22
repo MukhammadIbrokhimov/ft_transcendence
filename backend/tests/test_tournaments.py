@@ -6,8 +6,14 @@ from django.test import Client
 from django.utils import timezone
 
 from users.models import Match, Tournament, User
-from users.services import finish_match
-from users.tournaments import first_round, join_tournament, round_sizes, start_tournament
+from users.services import create_match, finish_match
+from users.tournaments import (
+    first_round,
+    join_tournament,
+    player_slot,
+    round_sizes,
+    start_tournament,
+)
 
 
 def make_players(count: int) -> list[User]:
@@ -412,3 +418,73 @@ def test_everyone_is_told_who_won(
     for _user_id, kind, data in sent:
         assert kind == "tournament_finished"
         assert data["winner_id"] == players[3].id
+
+
+@pytest.mark.django_db
+def test_player_slot_rejects_nonexistent_match() -> None:
+    player = make_players(1)[0]
+
+    with pytest.raises(ValueError, match="Cannot join this match"):
+        player_slot(999_999, player)
+
+
+@pytest.mark.django_db
+def test_player_slot_rejects_non_tournament_match() -> None:
+    players = make_players(2)
+    match = create_match(players[0], players[1], play_mode=Match.PlayMode.ONLINE)
+    match.status = Match.Status.PENDING
+    match.save()
+    with pytest.raises(ValueError, match="Cannot join this match"):
+        player_slot(match.id, players[0])
+    with pytest.raises(ValueError, match="Cannot join this match"):
+        player_slot(match.id, players[1])
+
+
+@pytest.mark.django_db
+def test_player_slot_rejects_match_not_pending() -> None:
+    players = make_players(4)
+    tournament = make_tournament(players, 4)
+    start_tournament(tournament)
+    semifinals = list(tournament.matches.filter(round_number=1).order_by("id"))
+    win(semifinals[0], 1)
+    with pytest.raises(ValueError, match="Cannot join this match"):
+        player_slot(semifinals[0].id, players[0])
+
+
+@pytest.mark.django_db
+def test_player_slot_rejects_match_without_2_players() -> None:
+    players = make_players(4)
+    tournament = make_tournament(players, 4)
+    start_tournament(tournament)
+    semifinals = list(tournament.matches.filter(round_number=1).order_by("id"))
+    win(semifinals[0], 1)
+    final = tournament.matches.get(round_number=2)
+    with pytest.raises(ValueError, match="Cannot join this match"):
+        player_slot(final.id, players[0])
+
+
+@pytest.mark.django_db
+def test_player_slot_rejects_player_not_from_match() -> None:
+    players = make_players(5)
+    tournament = make_tournament(players[:4], 4)
+    start_tournament(tournament)
+    semifinals = list(tournament.matches.filter(round_number=1).order_by("id"))
+    with pytest.raises(ValueError, match="Cannot join this match"):
+        player_slot(semifinals[0].id, players[4])
+
+
+@pytest.mark.django_db
+def test_player_slot_returns_the_seat() -> None:
+    players = make_players(4)
+    tournament = make_tournament(players, 4)
+    start_tournament(tournament)
+    semifinals = list(tournament.matches.filter(round_number=1).order_by("id"))
+    assert player_slot(semifinals[0].id, players[0]) == 1
+    assert player_slot(semifinals[0].id, players[1]) == 2
+    assert player_slot(semifinals[1].id, players[2]) == 1
+    assert player_slot(semifinals[1].id, players[3]) == 2
+    win(semifinals[0], 2)
+    win(semifinals[1], 2)
+    final = tournament.matches.get(round_number=2)
+    assert player_slot(final.id, players[1]) == 1
+    assert player_slot(final.id, players[3]) == 2
