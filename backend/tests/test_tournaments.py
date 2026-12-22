@@ -8,6 +8,7 @@ from django.utils import timezone
 from users.models import Match, Tournament, User
 from users.services import create_match, finish_match
 from users.tournaments import (
+    begin_match,
     first_round,
     join_tournament,
     player_slot,
@@ -488,3 +489,26 @@ def test_player_slot_returns_the_seat() -> None:
     final = tournament.matches.get(round_number=2)
     assert player_slot(final.id, players[1]) == 1
     assert player_slot(final.id, players[3]) == 2
+
+
+@pytest.mark.django_db
+def test_begin_match_starts_the_match() -> None:
+    players = make_players(4)
+    tournament = make_tournament(players, 4)
+    start_tournament(tournament)
+    semifinals = list(tournament.matches.filter(round_number=1).order_by("id"))
+    begin_match(semifinals[0].id)
+    semifinals[0].refresh_from_db()
+    assert semifinals[0].status == Match.Status.IN_PROGRESS
+    assert semifinals[0].started_at is not None
+
+
+@pytest.mark.django_db
+def test_begin_match_rejects_match_not_pending() -> None:
+    players = make_players(4)
+    tournament = make_tournament(players, 4)
+    start_tournament(tournament)
+    semifinals = list(tournament.matches.filter(round_number=1).order_by("id"))
+    begin_match(semifinals[0].id)
+    with pytest.raises(ValueError, match="Match cannot be started"):
+        begin_match(semifinals[0].id)

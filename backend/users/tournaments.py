@@ -2,6 +2,7 @@ from functools import partial
 from typing import Any
 
 from django.db import transaction
+from django.utils import timezone
 
 from notifications.service import notify_user
 from users.models import Match, MatchPlayer, Tournament, TournamentParticipant, User
@@ -131,3 +132,13 @@ def player_slot(match_id: int, user: User) -> int:
     if match.players.count() != 2 or seat is None:
         raise ValueError("Cannot join this match")
     return seat.slot
+
+
+@transaction.atomic
+def begin_match(match_id: int) -> None:
+    match = Match.objects.select_for_update().get(pk=match_id)
+    if match.status != Match.Status.PENDING:
+        raise ValueError("Match cannot be started")
+    match.status = Match.Status.IN_PROGRESS
+    match.started_at = timezone.now()
+    match.save()
