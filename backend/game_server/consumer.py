@@ -9,6 +9,7 @@ from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from game_engine.state import GameState, Player
 from users.models import Match, MatchPlayer, User
 from users.services import MatchParticipant, cancel_match, create_match, finish_match
+from users.tournaments import begin_match, player_slot
 
 from .matchmaking import MatchmakingQueue, WaitingPlayer
 from .messages import (
@@ -39,6 +40,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
     waiting_consumers: dict[str, "GameConsumer"] = {}
     active_user_ids: set[int] = set()
     online_rooms: dict[int, GameRoom] = {}
+    tournament_waiting: dict[int, tuple["GameConsumer", Player]] = {}
 
     async def connect(self) -> None:
         if not self.scope["user"].is_authenticated:
@@ -48,6 +50,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
         self.room = GameRoom()
         self.waiting = False
         self.side: Player | None = None
+        self.waiting_match_id: int | None = None
         await self.accept()
 
     async def receive(
@@ -81,8 +84,10 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
 
             if mode == "local" and not self.waiting:
                 await self.join_room()
-            elif mode == "online":
+            elif mode == "online" and self.waiting_match_id is None:
                 await self.join_online()
+            elif mode == "tournament":
+                await self.join_tournament_match(content.get("match_id"))
 
         elif message_type == "leave":
             await self.leave_room(notify=True)
@@ -221,7 +226,88 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
     def leave_queue(self) -> None:
         self.matchmaking.leave(self.channel_name)
         self.waiting_consumers.pop(self.channel_name, None)
+        if self.waiting_match_id is not None:
+            self.tournament_waiting.pop(self.waiting_match_id, None)
+            self.waiting_match_id = None
         self.waiting = False
+
+    async def join_tournament_match(self, match_id: object) -> None:
+        async with self.matchmaking_lock:
+            user = self.scope["user"]
+
+            if not isinstance(user, User) or not user.is_active:
+                return
+
+            if self.waiting or self.room.match_id is not None or self.room.finished:
+                return
+
+            if user.id in self.active_user_ids:
+                await self.send_queue_response({"type": "error", "code": "already_in_match"})
+                return
+
+            try:
+                if type(match_id) is not int:
+                    raise ValueError("Cannot join this match")
+                slot = await database_sync_to_async(player_slot)(match_id, user)
+            except ValueError:
+                await self.send_queue_response({"type": "error", "code": "cannot_join"})
+                return
+
+            side: Player = "left" if slot == 1 else "right"
+            waiting = self.tournament_waiting.get(match_id)
+
+            if waiting is None:
+                self.waiting = True
+                self.waiting_match_id = match_id
+                self.tournament_waiting[match_id] = (self, side)
+                await self.send_queue_response({"type": "waiting"})
+                return
+
+            opponent, opponent_side = waiting
+            if opponent_side == side:
+                await self.send_queue_response({"type": "error", "code": "already_queued"})
+                return
+
+            await self.start_tournament_room(match_id, opponent, side)
+
+    async def start_tournament_room(
+        self, match_id: int, opponent: "GameConsumer", side: Player
+    ) -> None:
+        """Start a tournament match while holding the matchmaking lock."""
+        opponent.leave_queue()
+
+        try:
+            await database_sync_to_async(begin_match)(match_id)
+        except ValueError:
+            for consumer in (self, opponent):
+                with suppress(OSError):
+                    await consumer.send_json({"type": "error", "code": "cannot_join"})
+            return
+
+        left, right = (self, opponent) if side == "left" else (opponent, self)
+        room = GameRoom(required_players=2)
+        room.match_id = match_id
+        room.connections.update((left.channel_name, right.channel_name))
+        room.player_sides = {left.channel_name: "left", right.channel_name: "right"}
+        room.senders = {left.channel_name: left.send_json, right.channel_name: right.send_json}
+        left.room, left.side = room, "left"
+        right.room, right.side = room, "right"
+
+        room.online_user_ids = (left.scope["user"].id, right.scope["user"].id)
+        self.active_user_ids.update(room.online_user_ids)
+        self.online_rooms[match_id] = room
+
+        players: tuple[tuple[GameConsumer, Player], ...] = ((left, "left"), (right, "right"))
+        for consumer, consumer_side in players:
+            message: MatchedMessage = {
+                "type": "matched",
+                "side": consumer_side,
+                "match_id": match_id,
+            }
+            with suppress(OSError):
+                await consumer.send_json(message)
+
+        room.start(self.broadcast)
 
     async def cancel_pairing(
         self,
