@@ -187,7 +187,7 @@ A tournament looks like this (used in the responses below):
 
 `players` are in sign-up order. The first one is the creator.
 
-`state` goes `open_registration` -> `closed_registration` (full) -> `started` 
+`state` goes `open_registration` -> `closed_registration` (full) -> `started`
 
 ### `GET /api/tournaments`
 

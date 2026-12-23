@@ -43,7 +43,10 @@
       "retrySave": "Retry save",
       "saving": "Saving result…",
       "won": "You won.",
-      "lost": "You lost."
+      "lost": "You lost.",
+      "local": "Local game",
+      "localControls": "Left: W/S — Right: ↑/↓",
+      "localFinished": "Game over"
     },
     "privacy": {
       "title": "Privacy Policy",
