@@ -1,7 +1,7 @@
 import pytest
 
 from users.achievements import calculate_level, unlock_achievement
-from users.models import Match, MatchPlayer, PlayerStats, User, UserAchievement
+from users.models import Achievement, Match, MatchPlayer, PlayerStats, User, UserAchievement
 from users.services import MatchParticipant, cancel_match, create_match, finish_match
 
 
@@ -408,3 +408,16 @@ def test_online_wins_increase_level_but_ai_wins_do_not(
     assert stats.wins == 5
     assert calculate_level(stats.wins) == 2
     assert {"ai_slayer", "bot_hunter"} <= achievement_codes(player1)
+
+
+@pytest.mark.django_db
+def test_missing_achievement_row_does_not_block_match_save(
+    players: tuple[User, User],
+) -> None:
+    player1, player2 = players
+    Achievement.objects.filter(code="first_win").delete()
+
+    play_online_match(player1, player2)
+
+    assert PlayerStats.objects.get(user=player1).wins == 1
+    assert achievement_codes(player1) == set()

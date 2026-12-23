@@ -8,7 +8,10 @@ def calculate_level(wins: int) -> int:
 
 def unlock_achievement(user_id: int, code: str) -> None:
     """Unlock an achievement only once per player."""
-    achievement = Achievement.objects.get(code=code)
+    # A missing row must not roll back the match save in finish_match.
+    achievement = Achievement.objects.filter(code=code).first()
+    if achievement is None:
+        return
 
     UserAchievement.objects.get_or_create(
         user_id=user_id,
