@@ -39,6 +39,7 @@
       "rightControls": "You play on the right. Move with ↑ and ↓ or W and S.",
       "already_queued": "Your account is already in the queue.",
       "already_in_match": "Your account is already playing a match.",
+      "invalid_settings": "The game settings are invalid.",
       "match_save_failed": "The match result could not be saved.",
       "retrySave": "Retry save",
       "saving": "Saving result…",

@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { GameStateBuffer } from "./interpolation";
-import type { GameSnapshot, GameState, PlayerSide } from "./interpolation";
+import type { GameCustomization, GameSnapshot, GameState, PlayerSide } from "./interpolation";
 
-type QueueError = "already_queued" | "already_in_match";
+type JoinError = "already_queued" | "already_in_match" | "invalid_settings";
+
+type SocketRequest =
+  | { type: "join"; mode: "local" | "online"; settings?: GameCustomization }
+  | { type: "resume"; match_id: number };
 
 type MatchStatus =
   | {
@@ -19,7 +23,7 @@ type MatchStatus =
     }
   | { type: "playing"; side: PlayerSide }
   | { type: "localPlaying" }
-  | { type: "error"; code: QueueError }
+  | { type: "error"; code: JoinError }
   | { type: "finished"; score: GameState["score"]; won: boolean }
   | { type: "localFinished"; score: GameState["score"] };
 
@@ -30,7 +34,7 @@ type ServerMessage =
   | { type: "resumed"; side: PlayerSide; input_ack: number | null }
   | {
       type: "error";
-      code: QueueError | "match_save_failed" | "resume_pending" | "resume_unavailable";
+      code: JoinError | "match_save_failed" | "resume_pending" | "resume_unavailable";
     }
   | { type: "end"; winner: PlayerSide; score: GameState["score"] }
   | GameSnapshot
@@ -351,9 +355,7 @@ export const useOnlinePong = () => {
 
     recovery.attemptTimer = window.setTimeout(() => {
       if (reconnect.current !== recovery) return;
-
-      openSocket("online", pausedMatch.id);
-
+      openSocket({ type: "resume", match_id: pausedMatch.id });
       // An unavailable network can leave the handshake or resume response pending.
       recovery.attemptTimer = window.setTimeout(() => {
         if (reconnect.current !== recovery) return;
@@ -364,7 +366,8 @@ export const useOnlinePong = () => {
     }, reconnectDelay);
   }
 
-  function openSocket(mode: "local" | "online" = "online", resumeMatchId?: number) {
+  function openSocket(request: SocketRequest) {
+    const mode = request.type === "join" ? request.mode : "online";
     const url = new URL("/ws/game/", window.location.href);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
 
@@ -375,12 +378,6 @@ export const useOnlinePong = () => {
 
     socket.onopen = () => {
       if (connection.current !== socket) return;
-
-      const request =
-        resumeMatchId === undefined
-          ? { type: "join", mode }
-          : { type: "resume", match_id: resumeMatchId };
-
       socket.send(JSON.stringify(request));
     };
 
@@ -542,7 +539,7 @@ export const useOnlinePong = () => {
     };
   }, [stopReconnecting, closeConnection]);
 
-  const join = (mode: "local" | "online" = "online") => {
+  const join = (mode: "local" | "online" = "online", settings?: GameCustomization) => {
     if (connection.current || match.current) return;
 
     inputSequence.current = 0;
@@ -550,7 +547,7 @@ export const useOnlinePong = () => {
 
     setGameState(undefined);
     setStatus({ type: "connecting" });
-    openSocket(mode);
+    openSocket({ type: "join", mode, settings });
   };
 
   const leave = () => {
