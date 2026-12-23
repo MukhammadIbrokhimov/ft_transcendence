@@ -105,8 +105,9 @@ Not a `fetch`: the browser has to **navigate** there (GitHub shows its own page)
 
 After GitHub, the user lands back on our site:
 
-- `/`: logged in. Call `GET /api/auth/me` as usual.
-- `/?github_error=<code>`: not logged in. Codes:
+- `/profile`: logged in. Call `GET /api/auth/me` as usual.
+- `/login?github_error=<code>`: not logged in. Codes:
+  - `access_denied`: The user clicked Cancel on GitHub.
   - `state`: the login link was reused or didn't start on our site. Try again.
   - `email_taken`: an account with that email already exists. Log in with the password.
   - `no_email`: the GitHub account has no verified email.
@@ -167,6 +168,66 @@ Adds the user with that id as a friend. No body.
 - 204: removed. Also 204 if you weren't friends.
 - 400: the id is your own.
 - 404: no user with that id.
+
+## Tournaments
+
+Login needed for all three. Single elimination for 4 or 8 players.
+
+A tournament looks like this (used in the responses below):
+
+```json
+{
+  "id": 1,
+  "name": "42 Cup",
+  "state": "open_registration",
+  "number_of_players": 4,
+  "players": [{"id": 5, "username": "ana", "display_name": "Ana", "avatar": "..."}]
+}
+```
+
+`players` are in sign-up order. The first one is the creator.
+
+`state` goes `open_registration` -> `closed_registration` (full) -> `started`
+
+### `GET /api/tournaments`
+
+- 200: a list of tournaments that are open for registration (not full yet), newest first.
+  Empty list if there are none.
+
+### `GET /api/tournaments/{id}`
+
+- 200: the tournament (any state).
+- 404: no tournament with that id.
+
+### `POST /api/tournaments`
+
+Creates a tournament. You join it automatically, as its creator.
+
+Body: `{"name": "42 Cup", "number_of_players": 4}`
+
+- 201: the tournament.
+- 400: field errors, e.g. `{"number_of_players": ["A tournament has 4 or 8 players."]}`
+
+### `POST /api/tournaments/{id}/join`
+
+No body.
+
+- 200: the tournament, with you in `players`. If you were the last playerm its `state` is now `closed_registration`.
+- 400: `{"detail": "..."}`, one of:
+  - `"Tournament cannot be joined"`
+  - `"You already joined this tournament"`
+- 404: no tournament with that id.
+
+### `POST /api/tournaments/{id}/start`
+
+Only the creator can start it, and only when it is full. No body.
+Starting builds the whole bracket. In round 1, the 1st player plays the 2nd, the 3rd plays
+the 4th, and so on (sign-up order). Each winner moves on to a match of the next round.
+
+- 200: the tournament, with `state: "started"`.
+- 400: `{"detail": "Tournament is not full yet"}` or `{"detail": "Tournament cannot be started"}`
+- 403: `{"detail": "Tournament can only be started by its creator"}`
+- 404: no tournament with that id.
 
 ## Live notifications (WebSocket)
 

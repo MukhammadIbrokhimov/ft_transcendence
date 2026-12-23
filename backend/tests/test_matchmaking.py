@@ -1,5 +1,6 @@
 import pytest
 
+from game_engine.settings import DEFAULT_SETTINGS, GameSettings, parse_game_settings
 from game_server.matchmaking import MatchmakingQueue, WaitingPlayer
 from users.models import User
 
@@ -9,10 +10,11 @@ def queue() -> MatchmakingQueue:
     return MatchmakingQueue()
 
 
-def make_player(number: int) -> WaitingPlayer:
+def make_player(number: int, settings: GameSettings = DEFAULT_SETTINGS) -> WaitingPlayer:
     return WaitingPlayer(
         user=User(id=number, username=f"player_{number}"),
         channel_name=f"channel_{number}",
+        settings=settings,
     )
 
 
@@ -33,6 +35,24 @@ def test_players_are_paired_fifo(queue: MatchmakingQueue) -> None:
     assert len(queue) == 0
 
 
+def test_players_wait_for_compatible_settings(queue: MatchmakingQueue) -> None:
+    default_player = make_player(1)
+    custom_player = make_player(2, parse_game_settings({"ball_speed": 8, "map": "wide"}))
+    custom_opponent = make_player(
+        3,
+        parse_game_settings({"ball_speed": 8.0, "map": "wide", "power_ups": False}),
+    )
+    default_opponent = make_player(4, parse_game_settings({"ball_speed": 5}))
+
+    assert queue.join(default_player) == "queued"
+    assert queue.join(custom_player) == "queued"
+    assert len(queue) == 2
+    assert queue.join(custom_opponent) == ("paired", custom_player, custom_opponent)
+    assert len(queue) == 1
+    assert queue.join(default_opponent) == ("paired", default_player, default_opponent)
+    assert len(queue) == 0
+
+
 def test_duplicate_join_is_rejected(queue: MatchmakingQueue) -> None:
     player = make_player(1)
 
@@ -48,11 +68,18 @@ def test_user_cannot_match_against_self(
     duplicate = WaitingPlayer(
         user=player.user,
         channel_name="another_channel",
+        settings=parse_game_settings({"map": "wide"}),
+    )
+    changed_settings = WaitingPlayer(
+        user=player.user,
+        channel_name=player.channel_name,
+        settings=parse_game_settings({"ball_speed": 8}),
     )
     opponent = make_player(2)
 
     assert queue.join(player) == "queued"
     assert queue.join(duplicate) == "duplicate"
+    assert queue.join(changed_settings) == "duplicate"
     assert len(queue) == 1
     assert queue.join(opponent) == ("paired", player, opponent)
 

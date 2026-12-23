@@ -12,4 +12,5 @@ urlpatterns = [
     path("api/leaderboard", user_views.leaderboard, name="leaderboard"),
     path("api/", include("core.urls")),
     path("api/", include("users.friends_urls")),
+    path("api/", include("users.tournament_urls")),
 ]

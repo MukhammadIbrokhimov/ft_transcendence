@@ -3,6 +3,7 @@ import logging
 from collections.abc import Awaitable, Callable
 
 from game_engine.engine import GameEngine
+from game_engine.settings import DEFAULT_SETTINGS, GameSettings
 from game_engine.state import GameState, Player
 
 from .loop import run_game_loop
@@ -12,17 +13,21 @@ logger = logging.getLogger(__name__)
 
 
 class GameRoom:
-    def __init__(self, required_players: int = 1) -> None:
+    def __init__(
+        self, required_players: int = 1, settings: GameSettings = DEFAULT_SETTINGS
+    ) -> None:
         self.required_players = required_players
         self.online_user_ids: tuple[int, ...] = ()
         self.player_sides: dict[str, Player] = {}
         self.senders: dict[str, Callable[[ServerMessage], Awaitable[None]]] = {}
-        self.engine = GameEngine()
+        self.engine = GameEngine(settings)
         self.left_input = 0
         self.right_input = 0
         self.next_state_seq = 0
         self.input_ack: InputAck = {"left": None, "right": None}
         self.connections: set[str] = set()
+        self.reconnect_deadlines: dict[Player, float] = {}
+        self.reconnect_tasks: dict[Player, asyncio.Task[None]] = {}
         self.loop_task: asyncio.Task[None] | None = None
         self._stop_requested = False
         self.match_id: int | None = None
@@ -56,6 +61,21 @@ class GameRoom:
 
     def has_players(self) -> bool:
         return self.pending_result is None and len(self.connections) >= self.required_players
+
+    def remove_connection(self, channel_name: str) -> None:
+        self.connections.discard(channel_name)
+        self.senders.pop(channel_name, None)
+        self.player_sides.pop(channel_name, None)
+
+    def cancel_reconnect(self, side: Player) -> None:
+        self.reconnect_deadlines.pop(side, None)
+        task = self.reconnect_tasks.pop(side, None)
+        if task is not None and not task.done() and task is not asyncio.current_task():
+            task.cancel()
+
+    def cancel_reconnects(self) -> None:
+        for side in self.reconnect_deadlines.keys() | self.reconnect_tasks.keys():
+            self.cancel_reconnect(side)
 
     def _should_run(self) -> bool:
         return not self._stop_requested and self.has_players()

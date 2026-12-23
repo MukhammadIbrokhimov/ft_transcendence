@@ -8,11 +8,12 @@ from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import UploadedFile
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from notifications.presence import is_online
 from users.avatars import DEFAULT_AVATAR_URL, check_avatar
-from users.models import Match, MatchPlayer, User
+from users.models import Match, MatchPlayer, Tournament, User
 
 
 class UserSerializer(serializers.ModelSerializer[User]):
@@ -195,3 +196,27 @@ class LeaderboardSerializer(serializers.Serializer[Any]):
         help_text="Percent, 0-100",
     )
     rank = serializers.IntegerField(read_only=True)
+
+
+class TournamentCreateSerializer(serializers.ModelSerializer[Tournament]):
+    class Meta:
+        model = Tournament
+        fields = ["name", "number_of_players"]
+
+    def validate_number_of_players(self, value: int) -> int:
+        if value not in (4, 8):
+            raise serializers.ValidationError("A tournament has 4 or 8 players.")
+        return value
+
+
+class TournamentSerializer(serializers.ModelSerializer[Tournament]):
+    players = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Tournament
+        fields = ["id", "name", "state", "number_of_players", "players"]
+
+    @extend_schema_field(PublicUserSerializer(many=True))
+    def get_players(self, obj: Tournament) -> list[Any]:
+        participants = obj.participants.select_related("user").order_by("registered_at", "id")
+        return [PublicUserSerializer(p.user).data for p in participants]

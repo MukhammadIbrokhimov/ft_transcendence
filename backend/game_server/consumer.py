@@ -1,10 +1,12 @@
 import asyncio
 import json
 import logging
+from contextlib import suppress
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
+from game_engine.settings import DEFAULT_SETTINGS, GameSettings, parse_game_settings
 from game_engine.state import GameState, Player
 from users.models import Match, MatchPlayer, User
 from users.services import MatchParticipant, cancel_match, create_match, finish_match
@@ -16,12 +18,20 @@ from .messages import (
     EndReason,
     ErrorMessage,
     MatchedMessage,
+    PausedMessage,
+    ResumedMessage,
+    ResumeError,
     StateMessage,
     WaitingMessage,
 )
 from .room import GameRoom
 
 logger = logging.getLogger(__name__)
+RECONNECT_WINDOW_SECONDS = 15
+
+
+def opponent_of(side: Player) -> Player:
+    return "right" if side == "left" else "left"
 
 
 class GameConsumer(AsyncJsonWebsocketConsumer):
@@ -29,6 +39,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
     matchmaking_lock = asyncio.Lock()
     waiting_consumers: dict[str, "GameConsumer"] = {}
     active_user_ids: set[int] = set()
+    online_rooms: dict[int, GameRoom] = {}
 
     async def connect(self) -> None:
         if not self.scope["user"].is_authenticated:
@@ -68,14 +79,28 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
 
         if message_type == "join":
             mode = content.get("mode")
+            if mode not in ("local", "online") or (mode == "local" and self.waiting):
+                return
+            try:
+                settings = parse_game_settings(content.get("settings", {}))
+            except ValueError:
+                async with self.matchmaking_lock:
+                    await self.send_queue_response({"type": "error", "code": "invalid_settings"})
+                return
 
-            if mode == "local" and not self.waiting:
-                await self.join_room()
-            elif mode == "online":
-                await self.join_online()
+            if mode == "local":
+                await self.join_room(settings)
+            else:
+                await self.join_online(settings)
 
         elif message_type == "leave":
             await self.leave_room(notify=True)
+
+        elif message_type == "resume":
+            error = await self.resume_online(content.get("match_id"))
+            if error is not None:
+                with suppress(OSError):
+                    await self.send_json({"type": "error", "code": error})
 
         elif message_type == "input":
             if not self.room.has_players() or self.room.finished:
@@ -103,7 +128,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
                 direction = left if self.side == "left" else right
                 self.room.set_player_input(self.channel_name, direction, input_seq)
 
-    async def join_online(self) -> None:
+    async def join_online(self, settings: GameSettings = DEFAULT_SETTINGS) -> None:
         async with self.matchmaking_lock:
             user = self.scope["user"]
 
@@ -117,7 +142,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
             if self.room.match_id is not None or self.room.finished:
                 return
 
-            player = WaitingPlayer(user=user, channel_name=self.channel_name)
+            player = WaitingPlayer(user=user, channel_name=self.channel_name, settings=settings)
             result = self.matchmaking.join(player)
 
             if result == "queued":
@@ -144,7 +169,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
             self.waiting_consumers.pop(first.channel_name)
             opponent.waiting = False
 
-            room = GameRoom(required_players=2)
+            room = GameRoom(required_players=2, settings=first.settings)
             room.match_id = match.id
             room.connections.update((first.channel_name, second.channel_name))
             room.player_sides = {
@@ -165,10 +190,12 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
             left_message: MatchedMessage = {
                 "type": "matched",
                 "side": "left",
+                "match_id": match.id,
             }
             right_message: MatchedMessage = {
                 "type": "matched",
                 "side": "right",
+                "match_id": match.id,
             }
 
             try:
@@ -185,6 +212,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
 
             room.online_user_ids = (first.user.id, second.user.id)
             self.active_user_ids.update(room.online_user_ids)
+            self.online_rooms[match.id] = room
             room.start(self.broadcast)
 
     async def register_waiting(self) -> None:
@@ -232,7 +260,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
         self.matchmaking.join(survivor)
         await remaining.register_waiting()
 
-    async def join_room(self) -> None:
+    async def join_room(self, settings: GameSettings = DEFAULT_SETTINGS) -> None:
         if self.room.match_id is not None or self.room.finished:
             return
 
@@ -250,6 +278,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
             play_mode=Match.PlayMode.LOCAL,
         )
 
+        self.room = GameRoom(settings=settings)
         self.room.match_id = match.id
         self.room.connections.add(self.channel_name)
         self.room.senders[self.channel_name] = self.send_json
@@ -286,70 +315,81 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
     ) -> None:
         room = self.room
         async with room.finish_lock:
-            match_id = room.match_id
-            if room.finished or match_id is None:
+            if reason == "forfeit" and await self.expire_due_disconnect(room):
                 return
+            await self._finish_room(room, winner, reason, notify)
 
-            if room.pending_result is None:
-                state = room.engine.get_state()
-                if state["game_over"] and state["winner"] is not None:
-                    winner = state["winner"]
-                    reason = "win"
+    async def _finish_room(
+        self, room: GameRoom, winner: Player, reason: EndReason, notify: bool
+    ) -> None:
+        """Complete or retry a result while holding the room's finish lock."""
 
-                # Keep the same result if a later leave or disconnect retries the save.
-                room.pending_result = {
-                    "type": "end",
-                    "winner": winner,
-                    "score": state["score"],
-                    "reason": reason,
-                }
+        match_id = room.match_id
+        if room.finished or match_id is None:
+            return
 
-            result = room.pending_result
-            score = result["score"]
-            end_reason = Match.EndReason.SCORE
-            winner_slot = None
-            if result["reason"] == "forfeit":
-                end_reason = Match.EndReason.FORFEIT
-                winner_slot = 1 if result["winner"] == "left" else 2
+        if room.pending_result is None:
+            state = room.engine.get_state()
+            if state["game_over"] and state["winner"] is not None:
+                winner = state["winner"]
+                reason = "win"
 
-            message: EndMessage | ErrorMessage = result
+            # Keep the same result if a later leave or disconnect retries the save.
+            room.pending_result = {
+                "type": "end",
+                "winner": winner,
+                "score": state["score"],
+                "reason": reason,
+            }
+            room.cancel_reconnects()
+            self.online_rooms.pop(match_id, None)
+
+        result = room.pending_result
+        score = result["score"]
+        end_reason = Match.EndReason.SCORE
+        winner_slot = None
+        if result["reason"] == "forfeit":
+            end_reason = Match.EndReason.FORFEIT
+            winner_slot = 1 if result["winner"] == "left" else 2
+
+        message: EndMessage | ErrorMessage = result
+        try:
+            await database_sync_to_async(finish_match)(
+                match_id,
+                score1=score["left"],
+                score2=score["right"],
+                end_reason=end_reason,
+                winner_slot=winner_slot,
+            )
+        except Exception:
+            logger.exception("Could not save result for match %s", match_id)
+            message = {"type": "error", "code": "match_save_failed"}
+        finally:
+            if room.online_user_ids:
+                async with self.matchmaking_lock:
+                    self.active_user_ids.difference_update(room.online_user_ids)
+                    room.online_user_ids = ()
+
+        if message["type"] == "end":
+            room.engine.game_over = True
+            room.finished = True
+            await room.stop()
+
+        recipients = tuple(room.senders.items())
+        if room.finished:
+            room.senders.clear()
+            room.connections.clear()
+            room.pending_result = None
+
+        for channel_name, sender in recipients:
+            if not notify and channel_name == self.channel_name:
+                continue
+
             try:
-                await database_sync_to_async(finish_match)(
-                    match_id,
-                    score1=score["left"],
-                    score2=score["right"],
-                    end_reason=end_reason,
-                    winner_slot=winner_slot,
-                )
-            except Exception:
-                logger.exception("Could not save result for match %s", match_id)
-                message = {"type": "error", "code": "match_save_failed"}
-            finally:
-                if room.online_user_ids:
-                    async with self.matchmaking_lock:
-                        self.active_user_ids.difference_update(room.online_user_ids)
-                        room.online_user_ids = ()
-
-            if message["type"] == "end":
-                room.engine.game_over = True
-                room.finished = True
-                await room.stop()
-
-            recipients = tuple(room.senders.items())
-            if room.finished:
-                room.senders.clear()
-                room.connections.clear()
-                room.pending_result = None
-
-            for channel_name, sender in recipients:
-                if not notify and channel_name == self.channel_name:
-                    continue
-
-                try:
-                    await sender(message)
-                except OSError:
-                    # The client connection is already closed.
-                    continue
+                await sender(message)
+            except OSError:
+                # The client connection is already closed.
+                continue
 
     async def leave_room(self, notify: bool) -> None:
         async with self.matchmaking_lock:
@@ -358,20 +398,138 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
                 return
 
             if not notify:
-                self.room.connections.discard(self.channel_name)
-                self.room.senders.pop(self.channel_name, None)
+                self.room.remove_connection(self.channel_name)
 
             if self.room.match_id is None:
                 return
 
-        opponent: Player = "left" if self.side == "right" else "right"
-        await self.finish_room(opponent, "forfeit", notify)
+        await self.finish_room(opponent_of(self.side or "left"), "forfeit", notify)
+
+    def resumed_message(self, room: GameRoom, side: Player) -> ResumedMessage:
+        return {"type": "resumed", "side": side, "input_ack": room.input_ack[side]}
+
+    async def resume_online(self, match_id: object) -> ResumeError | None:
+        if type(match_id) is not int:
+            return "resume_unavailable"
+
+        user = self.scope["user"]
+        room = self.online_rooms.get(match_id)
+        if (
+            not isinstance(user, User)
+            or not user.is_active
+            or room is None
+            or self.waiting
+            or self.room.match_id is not None
+        ):
+            return "resume_unavailable"
+
+        async with room.finish_lock:
+            if self.online_rooms.get(match_id) is not room or user.id not in room.online_user_ids:
+                return "resume_unavailable"
+
+            side: Player = "left" if user.id == room.online_user_ids[0] else "right"
+            if await self.expire_due_disconnect(room):
+                return "resume_unavailable"
+            if side not in room.reconnect_deadlines:
+                return "resume_pending"
+
+            peer_channel = next(iter(room.senders), None)
+            message: ResumedMessage | PausedMessage = (
+                self.resumed_message(room, side) if peer_channel is not None else {"type": "paused"}
+            )
+            try:
+                await self.send_json(message)
+            except OSError:
+                # Keep the original deadline if the new socket closed during the handshake.
+                return None
+
+            room.cancel_reconnect(side)
+            room.connections.add(self.channel_name)
+            room.player_sides[self.channel_name] = side
+            room.senders[self.channel_name] = self.send_json
+            self.room = room
+            self.side = side
+
+            if peer_channel is not None:
+                try:
+                    await room.senders[peer_channel](
+                        self.resumed_message(room, room.player_sides[peer_channel])
+                    )
+                except OSError:
+                    await self._detach_online_player(room, peer_channel)
+                else:
+                    room.start(self.broadcast)
+
+            return None
+
+    async def expire_due_disconnect(self, room: GameRoom) -> bool:
+        """Forfeit the first expired slot while holding the room's finish lock."""
+
+        deadlines = room.reconnect_deadlines
+        side = min(deadlines, key=deadlines.__getitem__, default=None)
+        if side is None or asyncio.get_running_loop().time() < deadlines[side]:
+            return False
+
+        winner = opponent_of(side)
+        await self._finish_room(room, winner, "forfeit", notify=True)
+        if room.pending_result is not None and not room.connections:
+            # With both sockets gone, no later leave can retry a failed save.
+            await self._finish_room(room, winner, "forfeit", notify=True)
+        return True
+
+    async def wait_for_reconnect(self, room: GameRoom, side: Player, deadline: float) -> None:
+        loop = asyncio.get_running_loop()
+        try:
+            while (remaining := deadline - loop.time()) > 0:
+                await asyncio.sleep(remaining)
+
+            async with room.finish_lock:
+                if room.reconnect_deadlines.get(side) == deadline:
+                    await self.expire_due_disconnect(room)
+        except Exception:
+            logger.exception("Could not expire reconnect for match %s", room.match_id)
+
+    async def _detach_online_player(self, room: GameRoom, channel: str) -> None:
+        """Remove a closed socket while holding the room's finish lock."""
+
+        if channel not in room.connections:
+            return
+        side = room.player_sides[channel]
+        room.remove_connection(channel)
+
+        if room.pending_result is not None or room.engine.game_over:
+            await self._finish_room(room, opponent_of(side), "forfeit", notify=True)
+            return
+
+        room.set_inputs(0, 0)
+        deadline = asyncio.get_running_loop().time() + RECONNECT_WINDOW_SECONDS
+        room.reconnect_deadlines[side] = deadline
+        room.reconnect_tasks[side] = asyncio.create_task(
+            self.wait_for_reconnect(room, side, deadline)
+        )
+        await room.stop()
+
+        for sender in room.senders.values():
+            with suppress(OSError):
+                await sender({"type": "paused"})
 
     async def disconnect(self, close_code: int) -> None:
         if not hasattr(self, "room"):
             return
 
-        try:
-            await self.leave_room(notify=False)
-        finally:
-            await self.room.stop()
+        # Matchmaking may be assigning this socket to a room while it closes.
+        async with self.matchmaking_lock:
+            if self.waiting:
+                self.leave_queue()
+                return
+            room = self.room
+            side = self.side
+
+        if side is not None:
+            async with room.finish_lock:
+                await self._detach_online_player(room, self.channel_name)
+        else:
+            try:
+                await self.leave_room(notify=False)
+            finally:
+                await room.stop()

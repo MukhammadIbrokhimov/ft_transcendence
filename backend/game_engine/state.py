@@ -1,5 +1,7 @@
 from typing import Literal, TypedDict
 
+from .settings import SettingsState
+
 Player = Literal["left", "right"]
 
 
@@ -14,6 +16,7 @@ class ScoreState(TypedDict):
 
 
 class GameState(TypedDict):
+    settings: SettingsState
     ball: Position
     left_paddle: Position
     right_paddle: Position

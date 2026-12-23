@@ -32,15 +32,22 @@
       "connecting": "Conectando…",
       "waiting": "Esperando a un oponente…",
       "disconnected": "Se cerró la conexión. Inténtalo de nuevo.",
+      "paused": "Partida en pausa. Esperando a que se reconecte el otro jugador…",
+      "reconnecting": "Se perdió la conexión. Reconectando…",
+      "resumeUnavailable": "Ya no puedes volver a unirte a esta partida.",
       "leftControls": "Juegas a la izquierda. Usa ↑ y ↓ o W y S para mover la pala.",
       "rightControls": "Juegas a la derecha. Usa ↑ y ↓ o W y S para mover la pala.",
       "already_queued": "Tu cuenta ya está en la cola.",
       "already_in_match": "Tu cuenta ya está jugando una partida.",
+      "invalid_settings": "La configuración del juego no es válida.",
       "match_save_failed": "No se pudo guardar el resultado de la partida.",
       "retrySave": "Reintentar guardado",
       "saving": "Guardando resultado…",
       "won": "Has ganado.",
-      "lost": "Has perdido."
+      "lost": "Has perdido.",
+      "local": "Juego local",
+      "localControls": "Izquierda: W/S — Derecha: ↑/↓",
+      "localFinished": "El juego local ha terminado."
     },
     "privacy": {
       "title": "Política de Privacidad",
@@ -66,7 +73,16 @@
     "password": "Contraseña",
     "login": "Iniciar sesión",
     "dontHaveAccount": "¿No tienes una cuenta?",
-    "signup": "Registrarse"
+    "signup": "Registrarse",
+    "github": "Iniciar sesión con GitHub",
+    "githubErrors": {
+      "access_denied": "Se ha cancelado el inicio de sesión con GitHub.",
+      "state": "Tu sesión con GitHub ha caducado o fue interrumpida, intenta nuevamente.",
+      "email_taken": "Ya existe una cuenta con ese correo. Inicia sesión con tu contraseña.",
+      "no_email": "Tu cuenta de GitHub no tiene ningún correo electrónico verificado, verifica uno en GitHub e intenta nuevamente.",
+      "github": "No hemos podido conectarnos a GitHub. Por favor, intenta de nuevo más tarde.",
+      "disabled": "El inicio de sesión con GitHub no está disponible en este momento. Inicia sesión con tu correo electrónico."
+    }
   },
   "signup": {
     "title": "Registrarse",
