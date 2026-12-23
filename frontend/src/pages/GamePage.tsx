@@ -89,10 +89,6 @@ const GamePage = () => {
       statusText = t("pages.game.match_save_failed");
       break;
 
-    case "saving":
-      statusText = t("pages.game.saving");
-      break;
-
     case "finished":
       statusText = t(status.won ? "pages.game.won" : "pages.game.lost");
       break;
