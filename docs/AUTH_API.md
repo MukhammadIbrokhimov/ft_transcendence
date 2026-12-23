@@ -275,7 +275,8 @@ match ends):
 
     {"type": "tournament_match_ready", "data": {"tournament_id": 3, "match_id": 12, "round_number": 2}}
 
-Use `match_id` to join the game (see the game WebSocket docs).
+Use `match_id` to join the game: send `{"type":"join","mode":"tournament","match_id":12}` on the
+`/ws/game/` WebSocket (see "Remote matchmaking" in the README).
 
 ### `tournament_finished`
 
