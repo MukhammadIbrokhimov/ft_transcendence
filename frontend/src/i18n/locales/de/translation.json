@@ -44,7 +44,10 @@
       "retrySave": "Erneut speichern",
       "saving": "Ergebnis wird gespeichert…",
       "won": "Du hast gewonnen.",
-      "lost": "Du hast verloren."
+      "lost": "Du hast verloren.",
+      "local": "Lokales Spiel",
+      "localControls": "Links: W/S — Rechts: ↑/↓",
+      "localFinished": "Das lokale Spiel ist beendet."
     },
     "privacy": {
       "title": "Datenschutzrichtlinie",
