@@ -15,7 +15,7 @@ from game_engine.state import Player
 from game_server.consumer import GameConsumer
 from game_server.matchmaking import MatchmakingQueue, WaitingPlayer
 from game_server.messages import MAX_INPUT_SEQ, InputAck, ServerMessage, StateMessage
-from users.models import Match, PlayerStats, User
+from users.models import Achievement, Match, PlayerStats, User
 from users.services import finish_match
 
 CUSTOM_SETTINGS: dict[str, object] = {
@@ -36,6 +36,14 @@ CUSTOM_GAME_SETTINGS = GameSettings(
 
 @pytest.fixture
 def player(db: None) -> User:
+    Achievement.objects.get_or_create(
+        code="first_win",
+        defaults={
+            "name": "First Victory",
+            "description": "Win your first online match.",
+        },
+    )
+
     return User.objects.create_user(
         username="test_player",
         email="player@example.com",

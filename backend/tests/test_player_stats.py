@@ -248,12 +248,20 @@ def test_stats_api_returns_correct_data(
     response = client.get(f"/api/users/{player1.pk}/stats")
 
     assert response.status_code == 200
-    assert response.json() == {
-        "wins": 1,
-        "losses": 0,
-        "win_rate": 100.0,
-        "rank": 1,
-    }
+
+    data = response.json()
+
+    assert data["wins"] == 1
+    assert data["losses"] == 0
+    assert data["win_rate"] == 100.0
+    assert data["rank"] == 1
+    assert data["level"] == 1
+
+    assert len(data["achievements"]) == 1
+    assert data["achievements"][0]["code"] == "first_win"
+    assert data["achievements"][0]["name"] == "First Victory"
+    assert data["achievements"][0]["description"] == "Win your first online match."
+    assert data["achievements"][0]["unlocked_at"] is not None
 
 
 @pytest.mark.django_db
@@ -272,6 +280,8 @@ def test_stats_api_returns_zero_for_new_player(
         "losses": 0,
         "win_rate": 0.0,
         "rank": None,
+        "level": 1,
+        "achievements": [],
     }
 
 
@@ -348,6 +358,8 @@ def test_stats_api_ignores_local_matches(
         "losses": 0,
         "win_rate": 0.0,
         "rank": None,
+        "level": 1,
+        "achievements": [],
     }
 
 
