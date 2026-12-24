@@ -8,7 +8,13 @@ from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
 from game_engine.state import GameState, Player
 from users.models import Match, MatchPlayer, User
-from users.services import MatchParticipant, cancel_match, create_match, finish_match
+from users.services import (
+    MatchParticipant,
+    cancel_match,
+    create_match,
+    finish_match,
+    forfeit_no_show,
+)
 from users.tournaments import begin_match, player_slot
 
 from .matchmaking import MatchmakingQueue, WaitingPlayer
@@ -28,6 +34,7 @@ from .room import GameRoom
 
 logger = logging.getLogger(__name__)
 RECONNECT_WINDOW_SECONDS = 15
+TOURNAMENT_NO_SHOW_SECONDS = 120
 
 
 def opponent_of(side: Player) -> Player:
@@ -51,6 +58,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
         self.waiting = False
         self.side: Player | None = None
         self.waiting_match_id: int | None = None
+        self.no_show_task: asyncio.Task[None] | None = None
         await self.accept()
 
     async def receive(
@@ -229,6 +237,10 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
         if self.waiting_match_id is not None:
             self.tournament_waiting.pop(self.waiting_match_id, None)
             self.waiting_match_id = None
+            task = self.no_show_task
+            if task is not None and task is not asyncio.current_task():
+                task.cancel()
+            self.no_show_task = None
         self.waiting = False
 
     async def join_tournament_match(self, match_id: object) -> None:
@@ -256,10 +268,18 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
             side: Player = "left" if slot == 1 else "right"
             waiting = self.tournament_waiting.get(match_id)
 
+            # The waiting opponent started another game in a different tab meanwhile.
+            if waiting is not None and waiting[0].scope["user"].id in self.active_user_ids:
+                stale = waiting[0]
+                stale.leave_queue()
+                await stale.send_queue_response({"type": "error", "code": "already_in_match"})
+                waiting = None
+
             if waiting is None:
                 self.waiting = True
                 self.waiting_match_id = match_id
                 self.tournament_waiting[match_id] = (self, side)
+                self.no_show_task = asyncio.create_task(self.forfeit_if_no_show(match_id, side))
                 await self.send_queue_response({"type": "waiting"})
                 return
 
@@ -269,6 +289,29 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
                 return
 
             await self.start_tournament_room(match_id, opponent, side)
+
+    async def forfeit_if_no_show(self, match_id: int, side: Player) -> None:
+        """Give the match to this player if opponent doesn`t join in time."""
+        await asyncio.sleep(TOURNAMENT_NO_SHOW_SECONDS)
+        async with self.matchmaking_lock:
+            if self.tournament_waiting.get(match_id) != (self, side):
+                return
+            self.leave_queue()
+            try:
+                winner_slot = 1 if side == "left" else 2
+                await database_sync_to_async(forfeit_no_show)(match_id, winner_slot)
+            except Exception:
+                logger.exception("Could not forfeit no-show match %s", match_id)
+                return
+
+        message: EndMessage = {
+            "type": "end",
+            "winner": side,
+            "score": {"left": 0, "right": 0},
+            "reason": "forfeit",
+        }
+        with suppress(OSError):
+            await self.send_json(message)
 
     async def start_tournament_room(
         self, match_id: int, opponent: "GameConsumer", side: Player
