@@ -196,7 +196,18 @@ A tournament looks like this (used in the responses below):
 
 ### `GET /api/tournaments/{id}`
 
-- 200: the tournament (any state).
+- 200: the tournament (any state), plus its `matches` (empty until it starts), semifinals first. Use it to find your `match_id` if you missed the `tournament_match_ready` notification, and to draw the bracket:
+
+```json
+"matches": [
+  {"id": 13, "round_number": 1, "status": "pending", "next_match": 12,
+   "players": [{"slot": 1, "user": 5, "display_name": "Ana", "score": 0, "is_winner": false, ...}, ...]},
+  {"id": 12, "round_number": 2, "status": "pending", "next_match": null, "players": []}
+]
+```
+
+`players` are in slot order (slot 1 plays `left`). A later match has fewer than 2 players until
+the matches before it finish.
 - 404: no tournament with that id.
 
 ### `POST /api/tournaments`

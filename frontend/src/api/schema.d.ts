@@ -422,6 +422,21 @@ export interface components {
             name: string;
             number_of_players: number;
         };
+        TournamentDetail: {
+            readonly id: number;
+            name: string;
+            state?: components["schemas"]["StateEnum"];
+            number_of_players: number;
+            readonly players: components["schemas"]["PublicUser"][];
+            readonly matches: components["schemas"]["TournamentMatch"][];
+        };
+        TournamentMatch: {
+            readonly id: number;
+            round_number?: number | null;
+            status?: components["schemas"]["StatusEnum"];
+            next_match?: number | null;
+            readonly players: components["schemas"]["MatchPlayer"][];
+        };
         User: {
             readonly id: number;
             /** @description Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only. */
@@ -728,7 +743,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Tournament"];
+                    "application/json": components["schemas"]["TournamentDetail"];
                 };
             };
         };

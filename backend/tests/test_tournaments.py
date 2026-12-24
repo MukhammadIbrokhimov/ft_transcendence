@@ -279,6 +279,7 @@ def test_detail(client: Client) -> None:
 
     assert r.status_code == 200
     assert r.json()["name"] == "42 Cup"
+    assert r.json()["matches"] == []
 
 
 @pytest.mark.django_db
@@ -512,3 +513,26 @@ def test_begin_match_rejects_match_not_pending() -> None:
     begin_match(semifinals[0].id)
     with pytest.raises(ValueError, match="Match cannot be started"):
         begin_match(semifinals[0].id)
+
+
+@pytest.mark.django_db
+def test_detail_shows_the_bracket(client: Client) -> None:
+    players = make_players(4)
+    tournament = make_tournament(players, 4)
+    start_tournament(tournament)
+
+    client.force_login(players[0])
+    r = client.get(f"/api/tournaments/{tournament.id}")
+    matches = r.json()["matches"]
+    assert len(matches) == 3
+    assert matches[0]["round_number"] == 1
+    assert matches[1]["round_number"] == 1
+    assert matches[0]["next_match"] == matches[2]["id"]
+    assert matches[1]["next_match"] == matches[2]["id"]
+    first_user_ids = [seat["user"] for seat in matches[0]["players"]]
+    second_user_ids = [seat["user"] for seat in matches[1]["players"]]
+    assert first_user_ids == [players[0].id, players[1].id]
+    assert second_user_ids == [players[2].id, players[3].id]
+    assert matches[2]["next_match"] is None
+    assert matches[2]["players"] == []
+    assert matches[2]["round_number"] == 2

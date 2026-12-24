@@ -37,6 +37,7 @@ from users.serializers import (
     PublicUserSerializer,
     SignupSerializer,
     TournamentCreateSerializer,
+    TournamentDetailSerializer,
     TournamentSerializer,
     UserSerializer,
 )
@@ -337,11 +338,11 @@ def tournament_list_create(request: Request) -> Response:
     return Response(TournamentSerializer(tournament).data, status=status.HTTP_201_CREATED)
 
 
-@extend_schema(responses={200: TournamentSerializer})
+@extend_schema(responses={200: TournamentDetailSerializer})
 @api_view(["GET"])
 def tournament_detail(request: Request, tournament_id: int) -> Response:
     tournament = get_object_or_404(Tournament, pk=tournament_id)
-    return Response(TournamentSerializer(tournament).data)
+    return Response(TournamentDetailSerializer(tournament).data)
 
 
 @extend_schema(request=None, responses={200: TournamentSerializer})
