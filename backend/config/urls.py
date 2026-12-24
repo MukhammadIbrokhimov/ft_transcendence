@@ -10,6 +10,7 @@ urlpatterns = [
     path("api/auth/", include("users.urls")),
     path("api/users/", include("users.profile_urls")),
     path("api/leaderboard", user_views.leaderboard, name="leaderboard"),
+    path("api/users", user_views.user_search, name="user-search"),
     path("api/", include("core.urls")),
     path("api/", include("users.friends_urls")),
     path("api/", include("users.tournament_urls")),

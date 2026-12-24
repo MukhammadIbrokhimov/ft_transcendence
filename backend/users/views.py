@@ -250,6 +250,34 @@ def friend_list_view(request: Request) -> Response:
     return Response(FriendSerializer(friends, many=True).data)
 
 
+@extend_schema(
+    parameters=[
+        OpenApiParameter(
+            name="search",
+            type=str,
+            location=OpenApiParameter.QUERY,
+            required=False,
+        ),
+    ],
+    responses={200: PublicUserSerializer(many=True)},
+)
+@api_view(["GET"])
+def user_search(request: Request) -> Response:
+    assert isinstance(request.user, User)
+    search_text = request.query_params.get("search", "").strip()
+    if len(search_text) < 2:
+        return Response([])
+    found = (
+        User.objects.filter(
+            Q(username__icontains=search_text) | Q(display_name__icontains=search_text),
+            is_active=True,
+        )
+        .exclude(pk=request.user.id)
+        .order_by("username")[:10]
+    )
+    return Response(PublicUserSerializer(found, many=True).data)
+
+
 @extend_schema(responses={200: PlayerStatsSerializer})
 @api_view(["GET"])
 def user_stats(request: Request, user_id: int) -> Response:
