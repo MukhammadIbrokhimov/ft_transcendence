@@ -32,6 +32,9 @@ jobs:
           filters: |
             backend:
               - 'backend/**'
+              - 'docker-compose.yml'
+              - '.github/compose.ci.yml'
+              - '.github/scripts/pull-ci-images.sh'
               - '.github/workflows/**'
             frontend:
               - 'frontend/**'
@@ -41,7 +44,7 @@ jobs:
               - 'frontend/**'
               - 'infra/**'
               - 'docker-compose.yml'
-              - '.github/compose.ci.yml'
+              - '.github/scripts/pull-ci-images.sh'
               - 'Makefile'
               - '**/Dockerfile'
               - '.env.example'
@@ -51,7 +54,7 @@ jobs:
               - 'frontend/**'
               - 'Makefile'
               - 'docker-compose.yml'
-              - '.github/compose.ci.yml'
+              - '.github/scripts/pull-ci-images.sh'
               - '.env.example'
               - '.github/workflows/**'
 
@@ -59,25 +62,18 @@ jobs:
     needs: changes
     if: github.event_name == 'push' || needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: public.ecr.aws/docker/library/postgres:17-alpine
-        env:
-          POSTGRES_DB: transcendence
-          POSTGRES_USER: transcendence
-          POSTGRES_PASSWORD: transcendence
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U transcendence"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
+    env:
+      COMPOSE_FILE: docker-compose.yml:.github/compose.ci.yml
     defaults:
       run:
         working-directory: backend
     steps:
       - uses: actions/checkout@v7
+      - name: Start PostgreSQL
+        working-directory: .
+        run: |
+          bash .github/scripts/pull-ci-images.sh db
+          docker compose up -d --wait db
       - uses: astral-sh/setup-uv@v7
         with:
           version: 0.13.7
@@ -89,6 +85,10 @@ jobs:
       - run: uv run mypy .
       - run: uv run pytest -q
       - run: uv run python manage.py makemigrations --check --dry-run
+      - name: Cleanup
+        if: always()
+        working-directory: .
+        run: docker compose down -v --remove-orphans
 
   frontend:
     needs: changes
@@ -118,8 +118,6 @@ jobs:
     needs: changes
     if: github.event_name == 'push' || needs.changes.outputs.api_types == 'true'
     runs-on: ubuntu-latest
-    env:
-      COMPOSE_FILE: docker-compose.yml:.github/compose.ci.yml
 
     steps:
       - uses: actions/checkout@v7
@@ -141,6 +139,9 @@ jobs:
       - name: Prepare environment
         run: make .env
 
+      - name: Pull PostgreSQL and Redis images
+        run: bash .github/scripts/pull-ci-images.sh db redis
+
       - name: Start backend
         run: docker compose up -d --build --wait backend
 
@@ -159,10 +160,10 @@ jobs:
     needs: changes
     if: github.event_name == 'push' || needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-latest
-    env:
-      COMPOSE_FILE: docker-compose.yml:.github/compose.ci.yml
     steps:
       - uses: actions/checkout@v7
+      - name: Pull PostgreSQL and Redis images
+        run: bash .github/scripts/pull-ci-images.sh db redis
       - run: make up
       - run: make smoke
       - run: make stress

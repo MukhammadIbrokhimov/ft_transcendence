@@ -3,9 +3,10 @@ import { GameStateBuffer } from "./interpolation";
 import type { GameCustomization, GameSnapshot, GameState, PlayerSide } from "./interpolation";
 
 type JoinError = "already_queued" | "already_in_match" | "invalid_settings";
+type GameMode = "local" | "online" | "ai";
 
 type SocketRequest =
-  | { type: "join"; mode: "local" | "online"; settings?: GameCustomization }
+  | { type: "join"; mode: GameMode; settings?: GameCustomization }
   | { type: "resume"; match_id: number };
 
 type MatchStatus =
@@ -22,7 +23,7 @@ type MatchStatus =
         | "saveFailed";
     }
   | { type: "playing"; side: PlayerSide }
-  | { type: "localPlaying" }
+  | { type: "localPlaying"; opponent: "human" | "ai" }
   | { type: "error"; code: JoinError }
   | { type: "finished"; score: GameState["score"]; won: boolean }
   | { type: "localFinished"; score: GameState["score"] };
@@ -289,9 +290,9 @@ export const useOnlinePong = () => {
     }
 
     const stopInput =
-      status.type === "localPlaying"
+      status.type === "localPlaying" && status.opponent === "human"
         ? watchLocalInput(socket)
-        : watchInput(socket, status.side, () => {
+        : watchInput(socket, status.type === "playing" ? status.side : "left", () => {
             if (connection.current !== socket || buffer.current !== matchBuffer) {
               return;
             }
@@ -455,10 +456,10 @@ export const useOnlinePong = () => {
           break;
 
         case "state":
-          if (mode === "local") {
+          if (mode !== "online") {
             if (!buffer.current) {
               buffer.current = new GameStateBuffer();
-              setStatus({ type: "localPlaying" });
+              setStatus({ type: "localPlaying", opponent: mode === "ai" ? "ai" : "human" });
             }
 
             const snapshot: GameSnapshot = {
@@ -519,7 +520,7 @@ export const useOnlinePong = () => {
             setStatus({
               type: "finished",
               score: message.score,
-              won: message.winner === side,
+              won: message.winner === (mode === "ai" ? "left" : side),
             });
           }
 
@@ -539,7 +540,7 @@ export const useOnlinePong = () => {
     };
   }, [stopReconnecting, closeConnection]);
 
-  const join = (mode: "local" | "online" = "online", settings?: GameCustomization) => {
+  const join = (mode: GameMode = "online", settings?: GameCustomization) => {
     if (connection.current || match.current) return;
 
     inputSequence.current = 0;

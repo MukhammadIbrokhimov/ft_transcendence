@@ -103,7 +103,9 @@ const GamePage = () => {
       break;
 
     case "localPlaying":
-      statusText = t("pages.game.localControls");
+      statusText = t(
+        status.opponent === "ai" ? "pages.game.leftControls" : "pages.game.localControls",
+      );
       break;
 
     case "localFinished":
@@ -132,6 +134,9 @@ const GamePage = () => {
           <div className="flex flex-wrap gap-2">
             <button className={buttonClassName} onClick={() => join("local")} type="button">
               {t("pages.game.local")}
+            </button>
+            <button className={buttonClassName} onClick={() => join("ai")} type="button">
+              {t("pages.game.ai")}
             </button>
             <button className={buttonClassName} onClick={() => join("online")} type="button">
               {t("pages.game.join")}

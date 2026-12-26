@@ -123,6 +123,53 @@ it("renders local snapshots, handles completion, and cleans up before another ma
   });
 });
 
+it.each([
+  { winner: "left", score: { left: 5, right: 3 }, result: "You won.", scoreText: "5 – 3" },
+  { winner: "right", score: { left: 3, right: 5 }, result: "You lost.", scoreText: "3 – 5" },
+])(
+  "plays the left paddle against the AI and reports $result",
+  ({ winner, score, result, scoreText }) => {
+    const requestFrame = vi.fn<(callback: FrameRequestCallback) => number>().mockReturnValue(1);
+    vi.stubGlobal("WebSocket", TestSocket);
+    vi.stubGlobal("requestAnimationFrame", requestFrame);
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+
+    render(<GamePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Play vs AI" }));
+
+    const socket = TestSocket.last;
+    act(() => socket.onopen?.());
+    expect(socket.send).toHaveBeenCalledExactlyOnceWith(
+      JSON.stringify({ type: "join", mode: "ai" }),
+    );
+
+    act(() => socket.receive({ type: "state", state: snapshot(0, 100).state }));
+    act(() => requestFrame.mock.lastCall?.[0](performance.now()));
+    expect(screen.getByTestId("pong-ball")).toHaveStyle({ left: "12.5%" });
+    expect(screen.getByRole("status")).toHaveTextContent("You play on the left");
+    expect(screen.getByRole("button", { name: "Leave" })).toBeEnabled();
+    expect(sessionStorage.getItem(matchStorageKey)).toBeNull();
+
+    fireEvent.keyDown(window, { key: "w", code: "KeyW" });
+    fireEvent.keyUp(window, { key: "w", code: "KeyW" });
+    fireEvent.keyDown(window, { key: "ArrowDown", code: "ArrowDown" });
+    fireEvent.keyUp(window, { key: "ArrowDown", code: "ArrowDown" });
+    expect(socket.send.mock.calls.slice(1).map(([data]) => JSON.parse(data))).toEqual([
+      { type: "input", left: 0, right: 0, input_seq: 0 },
+      { type: "input", left: -1, right: 0, input_seq: 1 },
+      { type: "input", left: 0, right: 0, input_seq: 2 },
+      { type: "input", left: 1, right: 0, input_seq: 3 },
+      { type: "input", left: 0, right: 0, input_seq: 4 },
+    ]);
+
+    act(() => socket.receive({ type: "end", winner, score }));
+    expect(screen.getByRole("status")).toHaveTextContent(result);
+    expect(screen.getByText(scoreText)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Play vs AI" })).toBeEnabled();
+    expect(socket.close).toHaveBeenCalledOnce();
+  },
+);
+
 it("plays ordered snapshots and sends sequenced input on the assigned side", () => {
   const requestFrame = vi.fn<(callback: FrameRequestCallback) => number>().mockReturnValue(1);
   const cancelFrame = vi.fn();
