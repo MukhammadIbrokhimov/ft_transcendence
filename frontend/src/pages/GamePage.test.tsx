@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { GameSnapshot } from "../game/interpolation";
+import type { GameCustomization, GameSnapshot } from "../game/interpolation";
+import { useOnlinePong } from "../game/useOnlinePong";
 import "../i18n";
 import GamePage from "./GamePage";
 
@@ -45,6 +46,81 @@ afterEach(() => {
   sessionStorage.removeItem(matchStorageKey);
   vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+it("renders local snapshots, handles completion, and cleans up before another match", () => {
+  const requestFrame = vi.fn<(callback: FrameRequestCallback) => number>().mockReturnValue(1);
+  const cancelFrame = vi.fn();
+
+  vi.stubGlobal("WebSocket", TestSocket);
+  vi.stubGlobal("requestAnimationFrame", requestFrame);
+  vi.stubGlobal("cancelAnimationFrame", cancelFrame);
+
+  render(<GamePage />);
+
+  fireEvent.click(screen.getByRole("button", { name: "Local game" }));
+
+  const socket = TestSocket.last;
+  act(() => socket.onopen?.());
+
+  expect(JSON.parse(socket.send.mock.calls[0][0])).toEqual({
+    type: "join",
+    mode: "local",
+  });
+
+  const state = {
+    ...snapshot(0, 100).state,
+    score: { left: 2, right: 1 },
+  };
+
+  act(() => socket.receive({ type: "state", state }));
+
+  const renderFrame = requestFrame.mock.lastCall?.[0];
+  expect(renderFrame).toBeDefined();
+
+  act(() => renderFrame?.(performance.now()));
+
+  expect(screen.getByTestId("pong-ball")).toHaveStyle({ left: "12.5%" });
+  expect(screen.getByText("2 – 1")).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("Left: W/S — Right: ↑/↓");
+
+  fireEvent.keyDown(window, { key: "w", code: "KeyW" });
+  fireEvent.keyDown(window, { key: "ArrowDown", code: "ArrowDown" });
+
+  expect(socket.send.mock.calls.slice(1).map(([data]) => JSON.parse(data))).toEqual([
+    { type: "input", left: -1, right: 0 },
+    { type: "input", left: -1, right: 1 },
+  ]);
+
+  socket.send.mockClear();
+
+  act(() =>
+    socket.receive({
+      type: "end",
+      winner: "left",
+      score: { left: 5, right: 2 },
+    }),
+  );
+
+  expect(screen.getByRole("status")).toHaveTextContent("Game over");
+  expect(screen.getByText("5 – 2")).toBeInTheDocument();
+  expect(socket.close).toHaveBeenCalledOnce();
+  expect(cancelFrame).toHaveBeenCalledWith(1);
+
+  fireEvent.keyDown(window, { key: "w", code: "KeyW" });
+  expect(socket.send).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Local game" }));
+
+  const nextSocket = TestSocket.last;
+  expect(nextSocket).not.toBe(socket);
+
+  act(() => nextSocket.onopen?.());
+
+  expect(JSON.parse(nextSocket.send.mock.calls[0][0])).toEqual({
+    type: "join",
+    mode: "local",
+  });
 });
 
 it("plays ordered snapshots and sends sequenced input on the assigned side", () => {
@@ -100,6 +176,88 @@ it("plays ordered snapshots and sends sequenced input on the assigned side", () 
     { type: "input", left: 0, right: 0, input_seq: 3 },
     { type: "input", left: -1, right: 0, input_seq: 4 },
   ]);
+});
+
+it("renders the court and piece sizes from the server settings", () => {
+  const requestFrame = vi.fn<(callback: FrameRequestCallback) => number>().mockReturnValue(1);
+  vi.stubGlobal("WebSocket", TestSocket);
+  vi.stubGlobal("requestAnimationFrame", requestFrame);
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+
+  render(<GamePage />);
+  fireEvent.click(screen.getByRole("button", { name: "Find an opponent" }));
+  const socket = TestSocket.last;
+  act(() => socket.onopen?.());
+  act(() => socket.receive({ type: "matched", side: "left", match_id: 1 }));
+
+  const customSnapshot = snapshot(0, 480);
+  customSnapshot.state.ball.y = 240;
+  customSnapshot.state.left_paddle = { x: 10, y: 120 };
+  customSnapshot.state.right_paddle = { x: 935, y: 120 };
+  customSnapshot.state.settings = {
+    width: 960,
+    height: 480,
+    ball_speed: 8,
+    ball_radius: 10,
+    paddle_width: 15,
+    paddle_height: 150,
+    paddle_speed: 5,
+    paddle_inset: 10,
+    power_ups: true,
+    map: "wide",
+  };
+  act(() => socket.receive(customSnapshot));
+  act(() => requestFrame.mock.lastCall?.[0](performance.now()));
+
+  expect(screen.getByRole("img", { name: "Pong" })).toHaveStyle({ aspectRatio: "960 / 480" });
+  const leftPaddle = screen.getByTestId("pong-left-paddle");
+  const rightPaddle = screen.getByTestId("pong-right-paddle");
+  expect(leftPaddle).toHaveStyle({ top: "25%", height: "31.25%", width: "1.5625%" });
+  expect(Number.parseFloat(leftPaddle.style.left)).toBeCloseTo((10 / 960) * 100);
+  expect(rightPaddle).toHaveStyle({ top: "25%", height: "31.25%", width: "1.5625%" });
+  expect(Number.parseFloat(rightPaddle.style.left)).toBeCloseTo((935 / 960) * 100);
+  const ball = screen.getByTestId("pong-ball");
+  expect(ball).toHaveStyle({ left: "50%", top: "50%" });
+  expect(Number.parseFloat(ball.style.width)).toBeCloseTo((20 / 960) * 100);
+  expect(Number.parseFloat(ball.style.height)).toBeCloseTo((20 / 480) * 100);
+});
+
+it("sends custom settings on join and resumes using only the match ID", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("WebSocket", TestSocket);
+  vi.stubGlobal("requestAnimationFrame", vi.fn().mockReturnValue(1));
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+
+  const { result } = renderHook(() => useOnlinePong());
+  const settings: GameCustomization = { ball_speed: 8, paddle_height: 150, map: "wide" };
+  act(() => result.current.join("online", settings));
+  const socket = TestSocket.last;
+  act(() => socket.onopen?.());
+  expect(socket.send).toHaveBeenCalledExactlyOnceWith(
+    JSON.stringify({ type: "join", mode: "online", settings }),
+  );
+
+  act(() => socket.receive({ type: "matched", side: "left", match_id: 15 }));
+  act(() => socket.onclose?.());
+  advanceTime(500);
+  const resumedSocket = TestSocket.last;
+  expect(resumedSocket).not.toBe(socket);
+  act(() => resumedSocket.onopen?.());
+  expect(resumedSocket.send).toHaveBeenCalledExactlyOnceWith(
+    JSON.stringify({ type: "resume", match_id: 15 }),
+  );
+});
+
+it("shows the invalid settings error and allows a new join", () => {
+  vi.stubGlobal("WebSocket", TestSocket);
+  render(<GamePage />);
+  fireEvent.click(screen.getByRole("button", { name: "Find an opponent" }));
+  const socket = TestSocket.last;
+  act(() => socket.onopen?.());
+  act(() => socket.receive({ type: "error", code: "invalid_settings" }));
+  expect(screen.getByRole("status")).toHaveTextContent("The game settings are invalid.");
+  expect(socket.close).toHaveBeenCalledOnce();
+  expect(screen.getByRole("button", { name: "Find an opponent" })).toBeEnabled();
 });
 
 it("clears the board and score after a queue error during a match", () => {

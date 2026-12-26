@@ -516,3 +516,49 @@ class PlayerStats(models.Model):
 
     def __str__(self) -> str:
         return f"Stats for user {self.user_id}"
+
+
+# ==================== Achievement Model ====================
+
+
+class Achievement(models.Model):
+    """Define an achievement players can unlock."""
+
+    code = models.CharField(max_length=20, unique=True)
+    name = models.CharField(max_length=100)
+    description = models.CharField(max_length=255)
+
+    def __str__(self) -> str:
+        return self.name
+
+
+# ==================== UserAchievement Model ====================
+
+
+class UserAchievement(models.Model):
+    """Track achievements unlocked by a player."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="achievement_unlocks",
+    )
+
+    achievement = models.ForeignKey(
+        Achievement,
+        on_delete=models.PROTECT,
+        related_name="unlocks",
+    )
+
+    unlocked_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "achievement"],
+                name="unique_user_achievement",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user_id}: {self.achievement.code}"

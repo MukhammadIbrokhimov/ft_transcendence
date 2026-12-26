@@ -6,6 +6,7 @@ from contextlib import suppress
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
+from game_engine.settings import DEFAULT_SETTINGS, GameSettings, parse_game_settings
 from game_engine.state import GameState, Player
 from users.models import Match, MatchPlayer, User
 from users.services import (
@@ -89,11 +90,19 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
 
         if message_type == "join":
             mode = content.get("mode")
+            if mode not in ("local", "online", "tournament") or (mode == "local" and self.waiting):
+                return
+            try:
+                settings = parse_game_settings(content.get("settings", {}))
+            except ValueError:
+                async with self.matchmaking_lock:
+                    await self.send_queue_response({"type": "error", "code": "invalid_settings"})
+                return
 
-            if mode == "local" and not self.waiting:
-                await self.join_room()
+            if mode == "local":
+                await self.join_room(settings)
             elif mode == "online" and self.waiting_match_id is None:
-                await self.join_online()
+                await self.join_online(settings)
             elif mode == "tournament":
                 await self.join_tournament_match(content.get("match_id"))
 
@@ -132,7 +141,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
                 direction = left if self.side == "left" else right
                 self.room.set_player_input(self.channel_name, direction, input_seq)
 
-    async def join_online(self) -> None:
+    async def join_online(self, settings: GameSettings = DEFAULT_SETTINGS) -> None:
         async with self.matchmaking_lock:
             user = self.scope["user"]
 
@@ -146,7 +155,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
             if self.room.match_id is not None or self.room.finished:
                 return
 
-            player = WaitingPlayer(user=user, channel_name=self.channel_name)
+            player = WaitingPlayer(user=user, channel_name=self.channel_name, settings=settings)
             result = self.matchmaking.join(player)
 
             if result == "queued":
@@ -173,7 +182,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
             self.waiting_consumers.pop(first.channel_name)
             opponent.waiting = False
 
-            room = GameRoom(required_players=2)
+            room = GameRoom(required_players=2, settings=first.settings)
             room.match_id = match.id
             room.connections.update((first.channel_name, second.channel_name))
             room.player_sides = {
@@ -380,7 +389,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
         self.matchmaking.join(survivor)
         await remaining.register_waiting()
 
-    async def join_room(self) -> None:
+    async def join_room(self, settings: GameSettings = DEFAULT_SETTINGS) -> None:
         if self.room.match_id is not None or self.room.finished:
             return
 
@@ -398,6 +407,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
             play_mode=Match.PlayMode.LOCAL,
         )
 
+        self.room = GameRoom(settings=settings)
         self.room.match_id = match.id
         self.room.connections.add(self.channel_name)
         self.room.senders[self.channel_name] = self.send_json

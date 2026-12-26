@@ -1,5 +1,6 @@
 from typing import Literal, NotRequired, TypedDict
 
+from game_engine.settings import GameSettingsPayload
 from game_engine.state import GameState, Player, ScoreState
 
 Direction = Literal[-1, 0, 1]
@@ -13,6 +14,7 @@ class JoinMessage(TypedDict):
     type: Literal["join"]
     mode: GameMode
     match_id: NotRequired[int]
+    settings: NotRequired[GameSettingsPayload]
 
 
 class ResumeMessage(TypedDict):
@@ -54,7 +56,13 @@ class ResumedMessage(TypedDict):
 class ErrorMessage(TypedDict):
     type: Literal["error"]
     code: (
-        Literal["already_queued", "already_in_match", "match_save_failed", "cannot_join"]
+        Literal[
+            "already_queued",
+            "already_in_match",
+            "match_save_failed",
+            "cannot_join",
+            "invalid_settings",
+        ]
         | ResumeError
     )
 

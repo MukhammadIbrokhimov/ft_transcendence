@@ -8,6 +8,7 @@ from .state import GameState
 
 class GameEngine:
     def __init__(self, settings: GameSettings = DEFAULT_SETTINGS) -> None:
+        self.settings = settings
         self.width = settings.width
         self.height = settings.height
 
@@ -67,6 +68,7 @@ class GameEngine:
 
     def get_state(self) -> GameState:
         return {
+            "settings": self.settings.to_state(),
             "ball": {
                 "x": self.ball.x,
                 "y": self.ball.y,

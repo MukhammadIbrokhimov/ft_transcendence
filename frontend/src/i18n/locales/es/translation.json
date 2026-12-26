@@ -39,11 +39,15 @@
       "rightControls": "Juegas a la derecha. Usa ↑ y ↓ o W y S para mover la pala.",
       "already_queued": "Tu cuenta ya está en la cola.",
       "already_in_match": "Tu cuenta ya está jugando una partida.",
+      "invalid_settings": "La configuración del juego no es válida.",
       "match_save_failed": "No se pudo guardar el resultado de la partida.",
       "retrySave": "Reintentar guardado",
       "saving": "Guardando resultado…",
       "won": "Has ganado.",
-      "lost": "Has perdido."
+      "lost": "Has perdido.",
+      "local": "Juego local",
+      "localControls": "Izquierda: W/S — Derecha: ↑/↓",
+      "localFinished": "El juego local ha terminado."
     },
     "privacy": {
       "title": "Política de Privacidad",
