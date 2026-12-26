@@ -5,7 +5,7 @@ from game_engine.state import GameState, Player, ScoreState
 
 Direction = Literal[-1, 0, 1]
 EndReason = Literal["win", "forfeit"]
-GameMode = Literal["local", "online"]
+GameMode = Literal["local", "online", "tournament"]
 ResumeError = Literal["resume_pending", "resume_unavailable"]
 MAX_INPUT_SEQ = (1 << 53) - 1
 
@@ -13,6 +13,7 @@ MAX_INPUT_SEQ = (1 << 53) - 1
 class JoinMessage(TypedDict):
     type: Literal["join"]
     mode: GameMode
+    match_id: NotRequired[int]
     settings: NotRequired[GameSettingsPayload]
 
 
@@ -55,7 +56,13 @@ class ResumedMessage(TypedDict):
 class ErrorMessage(TypedDict):
     type: Literal["error"]
     code: (
-        Literal["already_queued", "already_in_match", "match_save_failed", "invalid_settings"]
+        Literal[
+            "already_queued",
+            "already_in_match",
+            "match_save_failed",
+            "cannot_join",
+            "invalid_settings",
+        ]
         | ResumeError
     )
 
