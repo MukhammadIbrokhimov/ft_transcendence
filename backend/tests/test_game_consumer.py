@@ -1,6 +1,7 @@
 # mypy: disable-error-code="no-untyped-call"
 import asyncio
 import json
+from collections.abc import Callable
 from math import hypot
 from typing import cast
 
@@ -10,12 +11,13 @@ from django.contrib.auth.models import AnonymousUser
 from django.db import OperationalError
 from django.test import override_settings
 
+from game_engine.ai import PongAI
 from game_engine.settings import DEFAULT_SETTINGS, GameSettings
-from game_engine.state import Player
+from game_engine.state import GameState, Player
 from game_server.consumer import GameConsumer
 from game_server.matchmaking import MatchmakingQueue, WaitingPlayer
 from game_server.messages import MAX_INPUT_SEQ, InputAck, ServerMessage, StateMessage
-from users.models import Achievement, Match, PlayerStats, User
+from users.models import Achievement, Match, MatchPlayer, PlayerStats, User
 from users.services import finish_match
 
 CUSTOM_SETTINGS: dict[str, object] = {
@@ -173,6 +175,98 @@ def test_game_websocket(player: User) -> None:
     assert participants[0].user == player
     assert participants[0].is_winner is False
     assert participants[1].is_winner is True
+
+
+@override_settings(
+    CHANNEL_LAYERS={
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer",
+        }
+    }
+)
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("winner", ["left", "right"])
+def test_ai_match_uses_local_inputs_and_saves_result(
+    player: User, monkeypatch: pytest.MonkeyPatch, winner: Player
+) -> None:
+    def hold_up(_ai: PongAI, _now: float, _observe: Callable[[], GameState]) -> int:
+        return -1
+
+    monkeypatch.setattr(PongAI, "get_direction", hold_up)
+
+    async def run() -> None:
+        consumer, socket = await connect_player(player)
+        try:
+            await send_message(socket, {"type": "join", "mode": "ai", "settings": CUSTOM_SETTINGS})
+            initial = cast(StateMessage, json.loads((await socket.receive_output())["text"]))
+            assert initial["type"] == "state"
+            assert "state_seq" not in initial
+            assert "input_ack" not in initial
+            assert initial["state"]["settings"] == CUSTOM_GAME_SETTINGS.to_state()
+
+            room = consumer.room
+            task = room.loop_task
+            assert room.ai is not None
+            assert task is not None
+            paddle_center_y = (
+                CUSTOM_GAME_SETTINGS.height - CUSTOM_GAME_SETTINGS.paddle_height
+            ) // 2
+            assert initial["state"]["left_paddle"]["y"] == paddle_center_y
+            assert (
+                initial["state"]["right_paddle"]["y"]
+                == paddle_center_y - CUSTOM_GAME_SETTINGS.paddle_speed
+            )
+
+            await send_message(socket, {"type": "join", "mode": "local"})
+            await send_message(socket, {"type": "input", "left": 1, "right": 1})
+
+            async with asyncio.timeout(2):
+                while True:
+                    message = cast(
+                        StateMessage, json.loads((await socket.receive_output())["text"])
+                    )
+                    assert message["type"] == "state"
+                    if message["state"]["left_paddle"]["y"] > paddle_center_y:
+                        assert (
+                            message["state"]["right_paddle"]["y"]
+                            < initial["state"]["right_paddle"]["y"]
+                        )
+                        break
+
+            assert consumer.room is room
+            assert room.loop_task is task
+            assert room.get_inputs() == (1, -1)
+
+            while room.engine.score.get_winner() is None:
+                room.engine.score.add_point(winner)
+
+            end = await receive_end(socket)
+            assert end["winner"] == winner
+            assert end["reason"] == "win"
+            await asyncio.wait_for(task, timeout=1)
+            assert room.finished
+        finally:
+            await disconnect_player(socket)
+
+        assert room.loop_task is None
+
+    asyncio.run(run())
+
+    match = Match.objects.get()
+    assert match.play_mode == Match.PlayMode.LOCAL
+    assert match.game_mode == Match.GameMode.SINGLE_PLAYER
+    assert match.status == Match.Status.FINISHED
+    assert match.end_reason == Match.EndReason.SCORE
+
+    human, ai = match.players.order_by("slot")
+    assert human.player_type == MatchPlayer.PlayerType.USER
+    assert human.user == player
+    assert human.is_winner == (winner == "left")
+    assert ai.player_type == MatchPlayer.PlayerType.AI
+    assert ai.user_id is None
+    assert ai.guest_name is None
+    assert ai.is_winner == (winner == "right")
+    assert not PlayerStats.objects.filter(user=player).exists()
 
 
 @override_settings(

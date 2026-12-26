@@ -22,6 +22,15 @@ def test_set_inputs() -> None:
     assert room.get_inputs() == (-1, 1)
 
 
+def test_ai_room_reserves_right_paddle_for_the_bot() -> None:
+    room = GameRoom(versus_ai=True)
+    room.set_inputs(left=0, right=-1)
+
+    room.set_local_inputs(left=1, right=1)
+
+    assert room.get_inputs() == (1, -1)
+
+
 def test_input_clamping() -> None:
     room = GameRoom()
 

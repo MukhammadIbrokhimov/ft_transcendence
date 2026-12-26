@@ -46,6 +46,7 @@
       "won": "Has ganado.",
       "lost": "Has perdido.",
       "local": "Juego local",
+      "ai": "Jugar contra la IA",
       "localControls": "Izquierda: W/S — Derecha: ↑/↓",
       "localFinished": "El juego local ha terminado."
     },
