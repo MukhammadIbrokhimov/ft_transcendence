@@ -1577,7 +1577,7 @@ def test_online_finish_failure_preserves_result_for_retry(
 
     asyncio.run(run())
     assert any(
-        entry.exc_info is not None and isinstance(entry.exc_info[1], OperationalError)
+        entry.exc_info and isinstance(entry.exc_info[1], OperationalError)
         for entry in caplog.records
     )
     match = Match.objects.get()
