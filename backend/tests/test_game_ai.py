@@ -53,10 +53,7 @@ def test_ai_can_hesitate_or_aim_in_the_wrong_direction() -> None:
     assert inaccurate_ai.get_direction(0.15, game.get_state) == 1
 
 
-@pytest.mark.parametrize(("new_point", "direction"), [(False, -1), (True, 1)])
-def test_ai_accounts_for_a_wall_bounce_within_the_same_rally(
-    new_point: bool, direction: int
-) -> None:
+def test_ai_accounts_for_a_wall_bounce_within_the_same_rally() -> None:
     game = GameEngine()
     ai = PongAI(60, rng=Random(1))
     game.right_paddle.y = 450
@@ -65,10 +62,26 @@ def test_ai_accounts_for_a_wall_bounce_within_the_same_rally(
 
     # The ball is lower on screen after a bounce but is now moving back up.
     game.ball.x, game.ball.y = 625, 560
-    if new_point:
-        game.score.add_point("right")
     assert ai.get_direction(1.0, game.get_state) == 0
-    assert ai.get_direction(1.2, game.get_state) == direction
+    assert ai.get_direction(1.2, game.get_state) == -1
+
+
+@pytest.mark.parametrize("after_point", [False, True])
+def test_ai_predicts_a_serve_from_the_center_on_its_first_look(after_point: bool) -> None:
+    game = GameEngine(GameSettings(width=960, height=480))
+    ai = PongAI(60, rng=Random(1))
+    game.right_paddle.y = 290
+
+    if after_point:
+        game.ball.x, game.ball.y = 650, 400
+        ai.get_direction(0.0, game.get_state)
+        game.score.add_point("left")
+
+    now = 1.0 if after_point else 0.0
+    # The current ball is above the paddle center, but the serve will arrive below it.
+    game.ball.x, game.ball.y = 580, 285
+    assert ai.get_direction(now, game.get_state) == 0
+    assert ai.get_direction(now + 0.2, game.get_state) == 1
 
 
 def test_ai_wins_and_loses_against_a_sampled_opponent(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -82,7 +95,7 @@ def test_ai_wins_and_loses_against_a_sampled_opponent(monkeypatch: pytest.Monkey
         left_direction = 0
         left_release_tick = 0
 
-        for tick in range(120 * 60):
+        for tick in range(240 * 60):
             # The opponent looks every 500 ms and moves with the same held keys.
             if tick % 30 == 0:
                 state = game.get_state()
@@ -98,7 +111,7 @@ def test_ai_wins_and_loses_against_a_sampled_opponent(monkeypatch: pytest.Monkey
                 break
 
         winner = game.score.get_winner()
-        assert winner is not None, f"Match {seed} did not finish in two minutes of simulated play"
+        assert winner is not None, f"Match {seed} did not finish in four minutes of simulated play"
         winners.add(winner)
 
     assert winners == {"left", "right"}

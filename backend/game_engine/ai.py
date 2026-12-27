@@ -66,30 +66,45 @@ class PongAI:
         previous = self._previous_ball
         self._previous_ball = _BallObservation(ball["x"], ball["y"], rally_score, now)
 
-        if previous is None or now - previous.at >= 1.5 or previous.score != rally_score:
-            return ball["y"]
-
         settings = state["settings"]
         radius = settings["ball_radius"]
-        dx = ball["x"] - previous.x
         remaining = state["right_paddle"]["x"] - radius - ball["x"]
-        if dx <= 0 or remaining <= 0:
+        if remaining <= 0:
             return ball["y"]
 
         bottom = settings["height"] - radius
-        dy = ball["y"] - previous.y
-        travelled = settings["ball_speed"] * self._ticks_per_second * (now - previous.at)
-        if dx <= travelled:
-            # Compare a straight path and one wall bounce against the visible ball speed.
-            vertical_travel = sqrt(travelled**2 - dx**2)
-            from_top = ball["y"] + previous.y - 2 * radius
-            from_bottom = ball["y"] + previous.y - 2 * bottom
-            dy = min((dy, from_top, from_bottom), key=lambda path: abs(abs(path) - vertical_travel))
+        if previous is None or previous.score != rally_score:
+            # The serve starts at the center. That gives us a direction before a second look.
+            dx = ball["x"] - settings["width"] / 2
+            dy = ball["y"] - settings["height"] / 2
+            lookahead = inf
+            shot_offset = 0.0
+        else:
+            elapsed = now - previous.at
+            if elapsed >= 1.5:
+                return ball["y"]
 
-        projected = ball["y"] + dy * min(remaining / dx, 2.0)
+            dx = ball["x"] - previous.x
+            dy = ball["y"] - previous.y
+            travelled = settings["ball_speed"] * self._ticks_per_second * elapsed
+            if 0 < dx <= travelled:
+                # Compare a straight path and one bounce against the visible ball speed.
+                vertical_travel = sqrt(travelled**2 - dx**2)
+                from_top = ball["y"] + previous.y - 2 * radius
+                from_bottom = ball["y"] + previous.y - 2 * bottom
+                dy = min(
+                    (dy, from_top, from_bottom), key=lambda path: abs(abs(path) - vertical_travel)
+                )
+            lookahead = 2.0
+            shot_offset = 0.26 * settings["paddle_height"]
+
+        if dx <= 0:
+            return ball["y"]
+
+        projected = ball["y"] + dy * min(remaining / dx, lookahead)
         span = bottom - radius
         impact = bottom - abs((projected - radius) % (2 * span) - span)
 
-        # A slightly off-center hit sends the ball away from the other paddle.
+        # A slightly off-center hit during a rally sends the ball away from the other paddle.
         left_center = state["left_paddle"]["y"] + settings["paddle_height"] / 2
-        return impact - copysign(0.26 * settings["paddle_height"], impact - left_center)
+        return impact - copysign(shot_offset, impact - left_center)
