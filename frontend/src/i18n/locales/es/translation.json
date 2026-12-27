@@ -4,7 +4,8 @@
     "title": "Aplicación Transcendence",
     "login": "Iniciar sesión",
     "language": "Idioma",
-    "logout": "Cerrar sesión"
+    "logout": "Cerrar sesión",
+    "friends": "Amigos"
   },
   "footer": {
     "copyright": "© 2026 Pong. Todos los derechos reservados.",
@@ -48,6 +49,23 @@
       "local": "Juego local",
       "localControls": "Izquierda: W/S — Derecha: ↑/↓",
       "localFinished": "El juego local ha terminado."
+    },
+    "friends": {
+      "title": "Amigos",
+      "searchLabel": "Buscar usuarios por nombre",
+      "search": "Buscar",
+      "results": "Resultados de la búsqueda",
+      "noResults": "No se encontraron usuarios.",
+      "add": "Agregar",
+      "addUser": "Agregar a {{name}}",
+      "alreadyFriend": "Amigo",
+      "listLabel": "Tus amigos",
+      "noFriends": "Todavía no tienes amigos.",
+      "loadFailed": "No se pudo cargar tu lista de amigos.",
+      "online": "En línea",
+      "offline": "Desconectado",
+      "remove": "Quitar",
+      "removeUser": "Quitar a {{name}}"
     },
     "privacy": {
       "title": "Política de Privacidad",

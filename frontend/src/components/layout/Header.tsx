@@ -49,6 +49,9 @@ const Header = () => {
 
         {user ? (
           <div className="flex items-center gap-3">
+            <Link to="/friends" className="text-sm font-medium hover:text-primary">
+              {t("header.friends")}
+            </Link>
             {/* User identity */}
             <div className="flex items-center gap-2">
               <img

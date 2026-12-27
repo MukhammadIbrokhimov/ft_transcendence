@@ -5,6 +5,7 @@ import LoginPage from "./pages/LoginPage";
 import SignupPage from "./pages/SignupPage";
 import ProfilePage from "./pages/ProfilePage";
 import GamePage from "./pages/GamePage";
+import FriendsPage from "./pages/FriendsPage";
 import PrivacyPage from "./pages/PrivacyPage";
 import TermsPage from "./pages/TermsPage";
 import NotFoundPage from "./pages/NotFoundPage";
@@ -39,6 +40,10 @@ export const routes: RouteObject[] = [
           {
             path: "game",
             element: <GamePage />,
+          },
+          {
+            path: "friends",
+            element: <FriendsPage />,
           },
         ],
       },

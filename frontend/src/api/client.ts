@@ -41,7 +41,7 @@ async function ensureCsrfToken(): Promise<string> {
 }
 
 type RequestOptions = {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "DELETE";
   body?: unknown;
 };
 
@@ -53,7 +53,7 @@ export async function apiRequest<T>(endpoint: string, options: RequestOptions = 
     headers.set("Content-Type", "application/json");
   }
 
-  if (method === "POST") {
+  if (method !== "GET") {
     headers.set("X-CSRFToken", await ensureCsrfToken());
   }
 
