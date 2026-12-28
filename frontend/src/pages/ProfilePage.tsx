@@ -155,7 +155,7 @@ const ProfilePage = () => {
   if (!user) return null;
 
   return (
-    <main className="min-h-screen bg-background px-4 py-10 text-text">
+    <div className="min-h-screen bg-background px-4 py-10 text-text">
       <section className="mx-auto w-full max-w-lg rounded-lg bg-surface p-6 shadow-md">
         <h1 className="mb-6 text-2xl font-bold">{t("pages.profile.title")}</h1>
 
@@ -179,7 +179,7 @@ const ProfilePage = () => {
 
               <label
                 htmlFor="avatar"
-                className="cursor-pointer rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-background"
+                className="cursor-pointer rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-background peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary"
               >
                 {t("pages.profile.chooseAvatar")}
               </label>
@@ -189,7 +189,7 @@ const ProfilePage = () => {
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
                 onChange={handleAvatarChange}
-                className="sr-only"
+                className="peer sr-only"
               />
             </div>
 
@@ -255,7 +255,7 @@ const ProfilePage = () => {
           </button>
         </form>
       </section>
-    </main>
+    </div>
   );
 };
 
