@@ -84,6 +84,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     <AuthContext.Provider
       value={{
         user,
+        updateUser: setUser,
         isLoading,
         hasAuthError,
         isLoggingIn,

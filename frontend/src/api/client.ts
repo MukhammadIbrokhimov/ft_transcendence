@@ -17,7 +17,7 @@ function getCsrfToken(): string {
   return match ? decodeURIComponent(match[1]) : "";
 }
 
-async function ensureCsrfToken(): Promise<string> {
+export async function ensureCsrfToken(): Promise<string> {
   let token = getCsrfToken();
 
   if (!token) {
@@ -41,7 +41,7 @@ async function ensureCsrfToken(): Promise<string> {
 }
 
 type RequestOptions = {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PATCH";
   body?: unknown;
 };
 
@@ -53,7 +53,7 @@ export async function apiRequest<T>(endpoint: string, options: RequestOptions = 
     headers.set("Content-Type", "application/json");
   }
 
-  if (method === "POST") {
+  if (method === "POST" || method === "PATCH") {
     headers.set("X-CSRFToken", await ensureCsrfToken());
   }
 

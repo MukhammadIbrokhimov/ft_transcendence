@@ -23,7 +23,19 @@
       "title": "Registrieren"
     },
     "profile": {
-      "title": "Profil"
+      "title": "Profil",
+      "username": "Benutzername",
+      "email": "E-Mail",
+      "displayName": "Anzeigename",
+      "avatar": "Avatar",
+      "chooseAvatar": "Avatar auswählen",
+      "save": "Änderungen speichern",
+      "saving": "Änderungen werden gespeichert…",
+      "uploading": "Bild wird hochgeladen…",
+      "uploadProgress": "Bild wird hochgeladen: {{progress}}%",
+      "success": "Änderungen erfolgreich gespeichert.",
+      "invalidImage": "Ungültiger Dateityp. Bitte wähle ein Bild.",
+      "imageTooLarge": "Dateigröße ist zu groß. Bitte wähle ein Bild mit 2 MB oder weniger."
     },
     "game": {
       "title": "Pong",
@@ -116,7 +128,8 @@
     "usernameExists": "Dieser Benutzername ist bereits vergeben",
     "emailExists": "Diese E-Mail-Adresse ist bereits vergeben",
     "passwordCommon": "Passwort ist zu häufig",
-    "invalidCredentials": "Ungültige E-Mail oder Passwort."
+    "invalidCredentials": "Ungültige E-Mail oder Passwort.",
+    "profileUpdate": "Profil konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut."
   },
   "common": {
     "loading": "Wird geladen...",

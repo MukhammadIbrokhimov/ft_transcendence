@@ -23,7 +23,19 @@
       "title": "Registrarse"
     },
     "profile": {
-      "title": "Perfil"
+      "title": "Perfil",
+      "username": "Nombre de usuario",
+      "email": "Correo electrónico",
+      "displayName": "Nombre para mostrar",
+      "avatar": "Imagen de perfil",
+      "chooseAvatar": "Elegir imagen",
+      "save": "Guardar cambios",
+      "saving": "Guardando…",
+      "uploading": "Subiendo…",
+      "uploadProgress": "Progreso de subida",
+      "success": "Perfil actualizado correctamente.",
+      "invalidImage": "Por favor, selecciona una imagen PNG, JPEG o WEBP.",
+      "imageTooLarge": "La imagen debe ser de 2 MB o menos."
     },
     "game": {
       "title": "Pong",
@@ -117,7 +129,8 @@
     "usernameExists": "Este nombre de usuario ya está en uso",
     "emailExists": "Este correo electrónico ya está en uso",
     "passwordCommon": "La contraseña es demasiado común",
-    "invalidCredentials": "Correo electrónico o contraseña inválidos."
+    "invalidCredentials": "Correo electrónico o contraseña inválidos.",
+    "profileUpdate": "No se pudo actualizar el perfil. Por favor, inténtalo de nuevo."
   },
   "common": {
     "loading": "Cargando...",
