@@ -62,6 +62,7 @@ class ErrorMessage(TypedDict):
             "match_save_failed",
             "cannot_join",
             "invalid_settings",
+            "socket_used",
         ]
         | ResumeError
     )

@@ -259,7 +259,11 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
             if not isinstance(user, User) or not user.is_active:
                 return
 
-            if self.waiting or self.room.match_id is not None or self.room.finished:
+            if self.room.finished:
+                await self.send_queue_response({"type": "error", "code": "socket_used"})
+                return
+
+            if self.waiting or self.room.match_id is not None:
                 return
 
             if user.id in self.active_user_ids:
@@ -311,6 +315,8 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
                 await database_sync_to_async(forfeit_no_show)(match_id, winner_slot)
             except Exception:
                 logger.exception("Could not forfeit no-show match %s", match_id)
+                with suppress(OSError):
+                    await self.send_json({"type": "error", "code": "match_save_failed"})
                 return
 
         message: EndMessage = {
@@ -348,6 +354,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
         room.online_user_ids = (left.scope["user"].id, right.scope["user"].id)
         self.active_user_ids.update(room.online_user_ids)
         self.online_rooms[match_id] = room
+        await self.drop_online_queue_tabs(room.online_user_ids)
 
         players: tuple[tuple[GameConsumer, Player], ...] = ((left, "left"), (right, "right"))
         for consumer, consumer_side in players:
@@ -360,6 +367,13 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
                 await consumer.send_json(message)
 
         room.start(self.broadcast)
+
+    async def drop_online_queue_tabs(self, user_ids: tuple[int, int]) -> None:
+        """Take other tabs of these players out of the online queue (holding the lock)."""
+        for consumer in list(self.waiting_consumers.values()):
+            if consumer.scope["user"].id in user_ids:
+                consumer.leave_queue()
+                await consumer.send_queue_response({"type": "error", "code": "already_in_match"})
 
     async def cancel_pairing(
         self,
