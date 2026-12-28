@@ -160,58 +160,60 @@ const ProfilePage = () => {
         <h1 className="mb-6 text-2xl font-bold">{t("pages.profile.title")}</h1>
 
         <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-          <div className="flex flex-col items-center gap-3">
-            {displayedAvatar ? (
-              <img
-                src={displayedAvatar}
-                alt={t("pages.profile.avatar")}
-                className="h-28 w-28 rounded-full border border-border object-cover"
-              />
-            ) : (
-              <div
-                className="flex h-28 w-28 items-center justify-center rounded-full border border-border bg-background text-2xl font-semibold"
-                aria-label={t("pages.profile.avatar")}
+          <fieldset disabled={isSaving} className="space-y-5">
+            <div className="flex flex-col items-center gap-3">
+              {displayedAvatar ? (
+                <img
+                  src={displayedAvatar}
+                  alt={t("pages.profile.avatar")}
+                  className="h-28 w-28 rounded-full border border-border object-cover"
+                />
+              ) : (
+                <div
+                  className="flex h-28 w-28 items-center justify-center rounded-full border border-border bg-background text-2xl font-semibold"
+                  aria-label={t("pages.profile.avatar")}
+                >
+                  {user.username.charAt(0).toUpperCase()}
+                </div>
+              )}
+
+              <label
+                htmlFor="avatar"
+                className="cursor-pointer rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-background"
               >
-                {user.username.charAt(0).toUpperCase()}
-              </div>
-            )}
+                {t("pages.profile.chooseAvatar")}
+              </label>
 
-            <label
-              htmlFor="avatar"
-              className="cursor-pointer rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-background"
-            >
-              {t("pages.profile.chooseAvatar")}
-            </label>
+              <input
+                id="avatar"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleAvatarChange}
+                className="sr-only"
+              />
+            </div>
 
-            <input
-              id="avatar"
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={handleAvatarChange}
-              className="sr-only"
+            <div>
+              <label className="mb-1 block text-sm font-medium text-text-muted">
+                {t("pages.profile.username")}
+              </label>
+              <p className="rounded-md border border-border bg-background p-2">{user.username}</p>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-sm font-medium text-text-muted">
+                {t("pages.profile.email")}
+              </label>
+              <p className="rounded-md border border-border bg-background p-2">{user.email}</p>
+            </div>
+
+            <FormField<ProfileFormData>
+              name="display_name"
+              label={t("pages.profile.displayName")}
+              register={register}
+              error={errors.display_name?.message}
             />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-sm font-medium text-text-muted">
-              {t("pages.profile.username")}
-            </label>
-            <p className="rounded-md border border-border bg-background p-2">{user.username}</p>
-          </div>
-
-          <div>
-            <label className="mb-1 block text-sm font-medium text-text-muted">
-              {t("pages.profile.email")}
-            </label>
-            <p className="rounded-md border border-border bg-background p-2">{user.email}</p>
-          </div>
-
-          <FormField<ProfileFormData>
-            name="display_name"
-            label={t("pages.profile.displayName")}
-            register={register}
-            error={errors.display_name?.message}
-          />
+          </fieldset>
 
           {uploadProgress !== null && (
             <div className="space-y-1">
@@ -219,7 +221,12 @@ const ProfilePage = () => {
                 <span>{t("pages.profile.uploadProgress")}</span>
                 <span>{uploadProgress}%</span>
               </div>
-              <progress className="h-2 w-full accent-primary" value={uploadProgress} max="100" />
+              <progress
+                aria-label={t("pages.profile.uploadProgress")}
+                className="h-2 w-full accent-primary"
+                value={uploadProgress}
+                max="100"
+              />
             </div>
           )}
 

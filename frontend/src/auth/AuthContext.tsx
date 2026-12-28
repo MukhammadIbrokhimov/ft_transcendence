@@ -84,7 +84,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
     <AuthContext.Provider
       value={{
         user,
-        updateUser: setUser,
+        updateUser: (updatedUser) => {
+          setUser((currentUser) =>
+            currentUser?.id === updatedUser.id ? updatedUser : currentUser,
+          );
+        },
         isLoading,
         hasAuthError,
         isLoggingIn,
