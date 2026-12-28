@@ -1,6 +1,8 @@
+import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.db.models import Count, Q
@@ -42,7 +44,6 @@ USERS = [
     {"username": "habibma", "display_name": "habibma", "email": "habibma@example.com"},
 ]
 
-DEFAULT_PASSWORD = "pong-pass-1234"
 SEED_TIME = datetime(2026, 11, 15, 12, tzinfo=UTC)
 
 
@@ -50,6 +51,9 @@ class Command(BaseCommand):
     help = "Seed the database with development data (10 users, friendships, and matches)."
 
     def handle(self, *args: object, **options: object) -> None:
+        if not settings.DEBUG:
+            raise CommandError("Seeding is only allowed when DEBUG=True.")
+
         with transaction.atomic():
             users = self._create_users()
             self._create_friendships(users)
@@ -66,14 +70,20 @@ class Command(BaseCommand):
 
     def _create_users(self) -> list[User]:
         users = []
+
         for data in USERS:
             user = User.objects.filter(username=data["username"]).first()
+
             if user is None:
-                user = User.objects.create_user(**data, password=DEFAULT_PASSWORD)
+                password = secrets.token_urlsafe(16)
+                user = User.objects.create_user(**data, password=password)
+                self.stdout.write(f"  created user: {user.username} (password: {password})")
+
             elif user.email.lower() != data["email"] or user.display_name != data["display_name"]:
                 raise CommandError(f"Conflicting existing user: {user.username}")
+
             users.append(user)
-            self.stdout.write(f"  ensured user: {user.username}")
+
         return users
 
     def _create_friendships(self, users: list[User]) -> None:
