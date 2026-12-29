@@ -40,6 +40,10 @@ class User(AbstractUser):
                 Lower("display_name"),
                 name="unique_user_display_name_ci",
             ),
+            UniqueConstraint(
+                Lower("username"),
+                name="unique_user_username_ci",
+            ),
         ]
 
 

@@ -277,3 +277,22 @@ def test_opposite_friend_requests_create_one_friendship(
     assert Friendship.objects.count() == 1
     assert len(notifications) == 1
     assert notifications[0] in (ana.pk, bob.pk)
+
+
+def signup_as(number: int) -> int:
+    """Sign up a new user who shares their email with the other racers."""
+    body = {
+        "username": f"user{number}",
+        "email": "same@b.com",
+        "password": "Str0ng-pass",
+        "display_name": f"User{number}",
+    }
+    r = Client().post("/api/auth/signup", body, content_type="application/json")
+    return r.status_code
+
+
+@pytest.mark.django_db(transaction=True)
+def test_parallel_signups_with_the_same_email() -> None:
+    """Parallel signups with one email give one 201 and the rest 400."""
+    statuses = run_concurrently([partial(signup_as, n) for n in range(4)])
+    assert sorted(statuses) == [201, 400, 400, 400]

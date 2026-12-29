@@ -11,7 +11,7 @@ import { ApiError } from "../api/client";
 const backendErrorTranslations: Record<string, string> = {
   "A user with that display name already exists.": "validation.displayNameExists",
   "A user with that username already exists.": "validation.usernameExists",
-  "A user with that email already exists": "validation.emailExists",
+  "A user with that email already exists.": "validation.emailExists",
   "This password is too common.": "validation.passwordCommon",
 };
 

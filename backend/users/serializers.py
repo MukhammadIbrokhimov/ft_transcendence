@@ -8,6 +8,7 @@ from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import UploadedFile
+from django.db import IntegrityError, transaction
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -60,7 +61,7 @@ class SignupSerializer(serializers.ModelSerializer[User]):
 
     def validate_email(self, value: str) -> str:
         if User.objects.filter(email__iexact=value).exists():
-            raise serializers.ValidationError("A user with that email already exists")
+            raise serializers.ValidationError("A user with that email already exists.")
         return value
 
     def validate_display_name(self, value: str) -> str:
@@ -80,7 +81,18 @@ class SignupSerializer(serializers.ModelSerializer[User]):
         return value
 
     def create(self, validated_data: dict[str, Any]) -> User:
-        return User.objects.create_user(**validated_data)
+        try:
+            with transaction.atomic():
+                return User.objects.create_user(**validated_data)
+        except IntegrityError:
+            errors: dict[str, str] = {}
+            if User.objects.filter(username__iexact=validated_data["username"]).exists():
+                errors["username"] = "A user with that username already exists."
+            if User.objects.filter(email__iexact=validated_data["email"]).exists():
+                errors["email"] = "A user with that email already exists."
+            if User.objects.filter(display_name__iexact=validated_data["display_name"]).exists():
+                errors["display_name"] = "A user with that display name already exists."
+            raise serializers.ValidationError(errors) from None
 
 
 class LoginSerializer(serializers.Serializer[Any]):
@@ -114,7 +126,15 @@ class ProfileUpdateSerializer(serializers.ModelSerializer[User]):
         old_photo = instance.photo
         if avatar is not None:
             instance.photo = default_storage.save(f"avatars/{avatar.name}", avatar)
-        user = super().update(instance, validated_data)
+        try:
+            with transaction.atomic():
+                user = super().update(instance, validated_data)
+        except IntegrityError:
+            if avatar is not None:
+                default_storage.delete(instance.photo)
+            raise serializers.ValidationError(
+                {"display_name": "A user with that display name already exists."}
+            ) from None
         if avatar is not None and old_photo:
             default_storage.delete(old_photo)
         return user

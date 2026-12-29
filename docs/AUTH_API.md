@@ -55,7 +55,7 @@ Body: `{"username": "...", "email": "...", "password": "...", "display_name": ".
 - 201: the created user. The user is now logged in.
 - 400: field errors, for example:
   ```json
-  {"email": ["A user with that email already exists"]}
+  {"email": ["A user with that email already exists."]}
   {"username": ["A user with that username already exists."]}
   {"password": ["This password is too short. It must contain at least 8 characters.",
                 "This password is entirely numeric."]}
