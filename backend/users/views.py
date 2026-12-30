@@ -16,7 +16,7 @@ from drf_spectacular.utils import (
 )
 from rest_framework import serializers, status
 from rest_framework.authentication import SessionAuthentication
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
@@ -49,6 +49,7 @@ from users.serializers import (
     TournamentSerializer,
     UserSerializer,
 )
+from users.throttles import AuthRateThrottle
 from users.tournaments import join_tournament, start_tournament
 
 
@@ -77,6 +78,7 @@ def csrf(request: Request) -> Response:
 @extend_schema(request=SignupSerializer, responses={201: UserSerializer})
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes([AuthRateThrottle])
 def signup(request: Request) -> Response:
     enforce_csrf(request)
     serializer = SignupSerializer(data=request.data)
@@ -89,6 +91,7 @@ def signup(request: Request) -> Response:
 @extend_schema(request=LoginSerializer, responses={200: UserSerializer})
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes([AuthRateThrottle])
 def login_view(request: Request) -> Response:
     enforce_csrf(request)
     serializer = LoginSerializer(data=request.data)

@@ -63,6 +63,8 @@ Body: `{"username": "...", "email": "...", "password": "...", "display_name": ".
   Each key is a form field and each value is a list of messages to show under it. A field
   can have more than one message.
 
+- 429: too many tries from this IP (5 per minute, shared with login), see below.
+
 Rules the server enforces (the frontend can check the same ones for UX, but the server always
 decides):
 
@@ -84,6 +86,9 @@ logs into `ana@b.com`.
 - 400: `{"detail": "Invalid email or password"}`. It's the same message for an unknown
   email and a wrong password, so the API doesn't reveal which accounts exist.
 - 400 with field errors if a field is missing or too long (email max 254, password max 128).
+- 429: too many tries from this IP (5 per minute, shared with signup):
+  `{"detail": "Request was throttled. Expected available in 42 seconds."}` (the number is the seconds left to retry). The `Retry-After`
+  header has the same number of seconds. Show something like "Too many tries, wait N seconds".
 
 ### `POST /api/auth/logout`
 
