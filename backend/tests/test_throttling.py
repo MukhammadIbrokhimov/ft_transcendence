@@ -1,6 +1,8 @@
 import pytest
 from django.test import Client
 
+from users.models import User
+
 
 def send_5_requests(client: Client, url: str, addr: str) -> None:
     for _ in range(5):
@@ -39,4 +41,18 @@ def test_signup_and_login_share_the_limit(client: Client, db: None) -> None:
     for _ in range(5):
         client.post("/api/auth/login", "{}", content_type="application/json")
     r = client.post("/api/auth/signup", "{}", content_type="application/json")
+    assert r.status_code == 429
+
+
+@pytest.mark.parametrize("url", ["/api/auth/login", "/api/auth/signup"])
+def test_logged_in_users_are_limited_too(client: Client, db: None, url: str) -> None:
+    ana = User.objects.create_user(
+        username="ana",
+        email="a@ana.com",
+        password="x",
+        display_name="AnaQueen",
+    )
+    client.force_login(ana)
+    send_5_requests(client, url, "127.0.0.1")
+    r = client.post(url, "{}", content_type="application/json")
     assert r.status_code == 429
