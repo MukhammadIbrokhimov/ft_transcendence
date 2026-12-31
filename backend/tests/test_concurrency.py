@@ -7,7 +7,7 @@ import pytest
 from django.db import close_old_connections, transaction
 from django.test import Client
 
-from users.models import Friendship, Match, PlayerStats, User
+from users.models import FriendRequest, Friendship, Match, PlayerStats, User
 from users.services import create_match, finish_match
 
 # ==================== Helpers ====================
@@ -203,10 +203,11 @@ def test_same_friendship_created_concurrently_only_once() -> None:
 
 
 @pytest.mark.django_db(transaction=True)
-def test_concurrent_friend_requests_create_one_friendship(
+def test_concurrent_friend_requests_create_one_request(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Two simultaneous friend requests create one friendship and notification."""
+    """Two simultaneous friend requests from the same user
+    create one request and one notification."""
     ana = create_user("ana")
     bob = create_user("bob")
 
@@ -214,7 +215,7 @@ def test_concurrent_friend_requests_create_one_friendship(
     lock = Lock()
 
     def fake_notify(user_id: int, kind: str, data: object) -> None:
-        assert kind == "friend_added"
+        assert kind == "friend_request"
         with lock:
             notifications.append(user_id)
 
@@ -237,7 +238,8 @@ def test_concurrent_friend_requests_create_one_friendship(
 
     assert sorted(response.status_code for response in responses) == [200, 201]
 
-    assert Friendship.objects.count() == 1
+    assert Friendship.objects.count() == 0
+    assert FriendRequest.objects.count() == 1
     assert notifications == [bob.pk]
 
 
@@ -249,13 +251,12 @@ def test_opposite_friend_requests_create_one_friendship(
     ana = create_user("ana")
     bob = create_user("bob")
 
-    notifications: list[int] = []
+    notifications: list[str] = []
     lock = Lock()
 
     def fake_notify(user_id: int, kind: str, data: object) -> None:
-        assert kind == "friend_added"
         with lock:
-            notifications.append(user_id)
+            notifications.append(kind)
 
     monkeypatch.setattr("users.views.notify_user", fake_notify)
 
@@ -272,8 +273,8 @@ def test_opposite_friend_requests_create_one_friendship(
         ]
     )
 
-    assert sorted(response.status_code for response in responses) == [200, 201]
+    assert sorted(response.status_code for response in responses) == [201, 201]
 
     assert Friendship.objects.count() == 1
-    assert len(notifications) == 1
-    assert notifications[0] in (ana.pk, bob.pk)
+    assert FriendRequest.objects.count() == 0
+    assert sorted(notifications) == ["friend_accepted", "friend_request"]

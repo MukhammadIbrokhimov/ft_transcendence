@@ -25,8 +25,9 @@ from rest_framework.response import Response
 from notifications.service import notify_user
 from users import github
 from users.achievements import calculate_level
-from users.friends import ordered_pair
+from users.friends import accept_request, add_friend, ordered_pair
 from users.models import (
+    FriendRequest,
     Friendship,
     Match,
     MatchPlayer,
@@ -205,10 +206,16 @@ def match_history(request: Request, user_id: int) -> Response:
     return paginator.get_paginated_response(serializer.data)
 
 
+FRIEND_STATUS = inline_serializer(
+    name="FriendStatus",
+    fields={"status": serializers.ChoiceField(choices=["pending", "friends"])},
+)
+
+
 @extend_schema_view(
     post=extend_schema(
         request=None,
-        responses={200: PublicUserSerializer, 201: PublicUserSerializer},
+        responses={200: FRIEND_STATUS, 201: FRIEND_STATUS},
     ),
     delete=extend_schema(
         request=None,
@@ -227,14 +234,16 @@ def friend_view(request: Request, user_id: int) -> Response:
 
     if request.method == "DELETE":
         Friendship.objects.filter(user_1=user_1, user_2=user_2).delete()
+        FriendRequest.objects.filter(sender=request.user, receiver=other).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
-    _, created = Friendship.objects.get_or_create(user_1=user_1, user_2=user_2)
-    if created:
-        notify_user(other.pk, "friend_added", {"from": PublicUserSerializer(request.user).data})
+    state, changed = add_friend(request.user, other)
+    if changed:
+        kind = "friend_request" if state == "pending" else "friend_accepted"
+        notify_user(other.pk, kind, {"from": PublicUserSerializer(request.user).data})
     return Response(
-        PublicUserSerializer(other).data,
-        status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        {"status": state},
+        status=status.HTTP_201_CREATED if changed else status.HTTP_200_OK,
     )
 
 
@@ -248,6 +257,51 @@ def friend_list_view(request: Request) -> Response:
     )
     friends = [f.user_2 if f.user_1_id == me.pk else f.user_1 for f in friendships]
     return Response(FriendSerializer(friends, many=True).data)
+
+
+@extend_schema(
+    responses={
+        200: inline_serializer(
+            name="FriendRequests",
+            fields={
+                "received": PublicUserSerializer(many=True),
+                "sent": PublicUserSerializer(many=True),
+            },
+        )
+    }
+)
+@api_view(["GET"])
+def friend_requests_view(request: Request) -> Response:
+    assert isinstance(request.user, User)
+    received = [r.sender for r in FriendRequest.objects.filter(receiver=request.user)]
+    sent = [r.receiver for r in FriendRequest.objects.filter(sender=request.user)]
+    return Response(
+        {
+            "received": PublicUserSerializer(received, many=True).data,
+            "sent": PublicUserSerializer(sent, many=True).data,
+        }
+    )
+
+
+@extend_schema(request=None, responses={201: FRIEND_STATUS})
+@api_view(["POST"])
+def friend_request_accept(request: Request, user_id: int) -> Response:
+    assert isinstance(request.user, User)
+    friend_request = get_object_or_404(FriendRequest, sender_id=user_id, receiver=request.user)
+    accept_request(friend_request.sender, request.user)
+    notify_user(user_id, "friend_accepted", {"from": PublicUserSerializer(request.user).data})
+    return Response(
+        {"status": "friends"},
+        status=status.HTTP_201_CREATED,
+    )
+
+
+@extend_schema(request=None, responses={204: None})
+@api_view(["POST"])
+def friend_request_decline(request: Request, user_id: int) -> Response:
+    assert isinstance(request.user, User)
+    FriendRequest.objects.filter(sender_id=user_id, receiver=request.user).delete()
+    return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 @extend_schema(responses={200: PlayerStatsSerializer})

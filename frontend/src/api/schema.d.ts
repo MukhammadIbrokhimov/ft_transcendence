@@ -116,6 +116,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/friends/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["friends_requests_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/friends/requests/{user_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["friends_requests_accept_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/friends/requests/{user_id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["friends_requests_decline_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -281,6 +329,19 @@ export interface components {
             readonly avatar: string;
             readonly online: boolean;
         };
+        FriendRequests: {
+            received: components["schemas"]["PublicUser"][];
+            sent: components["schemas"]["PublicUser"][];
+        };
+        FriendStatus: {
+            status: components["schemas"]["FriendStatusStatusEnum"];
+        };
+        /**
+         * @description * `pending` - pending
+         *     * `friends` - friends
+         * @enum {string}
+         */
+        FriendStatusStatusEnum: "pending" | "friends";
         /**
          * @description * `single_player` - Single Player
          *     * `multiplayer` - Multiplayer
@@ -316,7 +377,7 @@ export interface components {
             readonly id: number;
             play_mode: components["schemas"]["PlayModeEnum"];
             game_mode: components["schemas"]["GameModeEnum"];
-            status?: components["schemas"]["StatusEnum"];
+            status?: components["schemas"]["MatchHistoryStatusEnum"];
             end_reason?: (components["schemas"]["EndReasonEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             /** Format: date-time */
             started_at?: string | null;
@@ -324,6 +385,14 @@ export interface components {
             finished_at?: string | null;
             readonly players: components["schemas"]["MatchPlayer"][];
         };
+        /**
+         * @description * `pending` - Pending
+         *     * `in_progress` - In Progress
+         *     * `finished` - Finished
+         *     * `cancelled` - Cancelled
+         * @enum {string}
+         */
+        MatchHistoryStatusEnum: "pending" | "in_progress" | "finished" | "cancelled";
         MatchPlayer: {
             slot: number;
             player_type: components["schemas"]["PlayerTypeEnum"];
@@ -405,14 +474,6 @@ export interface components {
          * @enum {string}
          */
         StateEnum: "open_registration" | "closed_registration" | "started" | "finished" | "cancelled";
-        /**
-         * @description * `pending` - Pending
-         *     * `in_progress` - In Progress
-         *     * `finished` - Finished
-         *     * `cancelled` - Cancelled
-         * @enum {string}
-         */
-        StatusEnum: "pending" | "in_progress" | "finished" | "cancelled";
         Tournament: {
             readonly id: number;
             name: string;
@@ -596,7 +657,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicUser"];
+                    "application/json": components["schemas"]["FriendStatus"];
                 };
             };
             201: {
@@ -604,12 +665,72 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicUser"];
+                    "application/json": components["schemas"]["FriendStatus"];
                 };
             };
         };
     };
     friends_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    friends_requests_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendRequests"];
+                };
+            };
+        };
+    };
+    friends_requests_accept_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendStatus"];
+                };
+            };
+        };
+    };
+    friends_requests_decline_create: {
         parameters: {
             query?: never;
             header?: never;
