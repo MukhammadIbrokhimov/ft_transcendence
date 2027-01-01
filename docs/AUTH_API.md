@@ -144,30 +144,56 @@ await fetch("/api/users/me", {
 - 403: not logged in, or CSRF token missing.
 ## Friends
 
-Login needed for all three. POST and DELETE need the `X-CSRFToken` header. Friendship is
-mutual: if Ana adds Bob, both see each other in their list.
+Login needed for all of these. POST and DELETE need the `X-CSRFToken` header. Adding a
+friend sends a request; you become friends when the other user accepts it. Friendship is
+mutual: once accepted, both see each other in their list.
 
 ### `GET /api/friends`
 
 - 200: a list of users (same shape as above) plus `online`, e.g.
   `[{"id": 2, "username": "bob", ..., "online": true}]`. `online` is true while the friend
-  has at least one tab connected to `/ws/notifications/`.
+  has at least one tab connected to `/ws/notifications/`. Only accepted friends are listed,
+  and only they get your `presence` events.
   Empty list if you have no friends.
 
 ### `POST /api/friends/{id}`
 
-Adds the user with that id as a friend. No body.
+Sends a friend request to the user with that id. No body. If that user had already sent
+you a request, this accepts it instead.
 
-- 201: the new friend (user JSON).
-- 200: you were already friends. Nothing changes.
+- 201 `{"status": "pending"}`: request sent. The other user gets a `friend_request` event.
+- 201 `{"status": "friends"}`: they had already sent you one, so you are friends now. They
+  get a `friend_accepted` event.
+- 200 `{"status": "pending"}`: you had already sent a request. Nothing changes.
+- 200 `{"status": "friends"}`: you were already friends. Nothing changes.
 - 400: `{"detail": "You can't be friends with yourself."}`
 - 404: no user with that id.
 
 ### `DELETE /api/friends/{id}`
 
-- 204: removed. Also 204 if you weren't friends.
+Removes the friend, or cancels the request you sent them.
+
+- 204: removed. Also 204 if there was nothing to remove.
 - 400: the id is your own.
 - 404: no user with that id.
+
+### `GET /api/friends/requests`
+
+- 200: `{"received": [users], "sent": [users]}`. `received` = people waiting for your
+  answer; `sent` = people you are waiting for.
+
+### `POST /api/friends/requests/{id}/accept`
+
+Accepts the request the user with that id sent you. No body.
+
+- 201 `{"status": "friends"}`. The sender gets a `friend_accepted` event.
+- 404: that user has not sent you a request.
+
+### `POST /api/friends/requests/{id}/decline`
+
+Declines the request the user with that id sent you. No body. The sender is not told.
+
+- 204: declined. Also 204 if there was no request.
 
 ## Tournaments
 
@@ -248,14 +274,20 @@ one: reconnecting subscribes again.
 On logout, close the socket yourself (`socket.close()`): an open socket stays subscribed to
 the old user's events. Don't reconnect while logged out.
 
-The kinds (`friend_added`, `match_invite`, `tournament_started`, ...) are added by the
+The kinds (`friend_request`, `match_invite`, `tournament_started`, ...) are added by the
 tickets that create those events. Each one will be listed here with its `data`.
 
-### `friend_added`
+### `friend_request`
 
-Someone added you as a friend (`POST /api/friends/{id}`, only the first time):
+Someone sent you a friend request (`POST /api/friends/{id}`, only the first time):
 
-    {"type": "friend_added", "data": {"from": {"id": 1, "username": "ana", "display_name": "Ana", "avatar": "..."}}}
+    {"type": "friend_request", "data": {"from": {"id": 1, "username": "ana", "display_name": "Ana", "avatar": "..."}}}
+
+### `friend_accepted`
+
+Someone accepted your friend request (or sent you one back). You are friends now:
+
+    {"type": "friend_accepted", "data": {"from": {"id": 2, "username": "bob", "display_name": "Bob", "avatar": "..."}}}
 
 ### `presence`
 
