@@ -1,5 +1,7 @@
 import { AuthContext } from "./authContextValue";
 
+import { startNotifications, stopNotifications } from "../api/notifications";
+
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import {
@@ -38,6 +40,16 @@ export function AuthProvider({ children }: AuthProviderProps) {
   useEffect(() => {
     void Promise.resolve().then(loadCurrentUser);
   }, [loadCurrentUser]);
+
+  // One notification socket for the whole app, open while someone is logged in.
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId === undefined) {
+      return;
+    }
+    startNotifications();
+    return stopNotifications;
+  }, [userId]);
 
   const retryAuth = useCallback(() => {
     setIsLoading(true);

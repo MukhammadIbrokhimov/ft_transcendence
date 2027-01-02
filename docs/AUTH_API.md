@@ -147,6 +147,17 @@ await fetch("/api/users/me", {
 Login needed for all three. POST and DELETE need the `X-CSRFToken` header. Friendship is
 mutual: if Ana adds Bob, both see each other in their list.
 
+### `GET /api/users?search=<text>`
+
+Finds users to add as friends. Looks for `<text>` inside the `username` or the
+`display_name`, ignoring case. Spaces around the text are ignored.
+
+- 200: a list of at most 10 users, sorted by `username`, e.g.
+  `[{"id": 2, "username": "bob", "display_name": "Bob", "avatar": "/default-avatar.png"}]`.
+  You never appear in your own results, and deactivated accounts don't either.
+  Empty list if nothing matches or if `<text>` is shorter than 2 characters.
+- 403: not logged in.
+
 ### `GET /api/friends`
 
 - 200: a list of users (same shape as above) plus `online`, e.g.

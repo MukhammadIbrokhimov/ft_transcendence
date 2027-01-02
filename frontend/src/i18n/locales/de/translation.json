@@ -4,7 +4,8 @@
     "title": "Transcendence App",
     "login": "Einloggen",
     "language": "Sprache",
-    "logout": "Ausloggen"
+    "logout": "Ausloggen",
+    "friends": "Freunde"
   },
   "footer": {
     "copyright": "© 2026 Pong. Alle Rechte vorbehalten.",
@@ -49,6 +50,23 @@
       "ai": "Gegen KI spielen",
       "localControls": "Links: W/S — Rechts: ↑/↓",
       "localFinished": "Das lokale Spiel ist beendet."
+    },
+    "friends": {
+      "title": "Freunde",
+      "searchLabel": "Nutzer nach Namen suchen",
+      "search": "Suchen",
+      "results": "Suchergebnisse",
+      "noResults": "Keine Nutzer gefunden.",
+      "add": "Hinzufügen",
+      "addUser": "{{name}} hinzufügen",
+      "alreadyFriend": "Freund",
+      "listLabel": "Deine Freunde",
+      "noFriends": "Noch keine Freunde.",
+      "loadFailed": "Deine Freunde konnten nicht geladen werden.",
+      "online": "Online",
+      "offline": "Offline",
+      "remove": "Entfernen",
+      "removeUser": "{{name}} entfernen"
     },
     "privacy": {
       "title": "Datenschutzrichtlinie",

@@ -4,7 +4,8 @@
     "title": "Transcendence App",
     "login": "Login",
     "language": "Language",
-    "logout": "Logout"
+    "logout": "Logout",
+    "friends": "Friends"
   },
   "footer": {
     "copyright": "© 2026 Pong. All rights reserved.",
@@ -49,6 +50,23 @@
       "ai": "Play vs AI",
       "localControls": "Left: W/S — Right: ↑/↓",
       "localFinished": "Game over"
+    },
+    "friends": {
+      "title": "Friends",
+      "searchLabel": "Search users by name",
+      "search": "Search",
+      "results": "Search results",
+      "noResults": "No users found.",
+      "add": "Add",
+      "addUser": "Add {{name}}",
+      "alreadyFriend": "Friend",
+      "listLabel": "Your friends",
+      "noFriends": "No friends yet.",
+      "loadFailed": "Could not load your friends.",
+      "online": "Online",
+      "offline": "Offline",
+      "remove": "Remove",
+      "removeUser": "Remove {{name}}"
     },
     "privacy": {
       "title": "Privacy Policy",
