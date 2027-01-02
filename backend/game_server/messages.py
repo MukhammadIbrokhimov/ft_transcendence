@@ -5,7 +5,7 @@ from game_engine.state import GameState, Player, ScoreState
 
 Direction = Literal[-1, 0, 1]
 EndReason = Literal["win", "forfeit"]
-GameMode = Literal["local", "online"]
+GameMode = Literal["local", "online", "ai"]
 ResumeError = Literal["resume_pending", "resume_unavailable"]
 MAX_INPUT_SEQ = (1 << 53) - 1
 

@@ -18,12 +18,12 @@
     "test": "vitest"
   },
   "dependencies": {
-    "@hookform/resolvers": "^7.0.25",
-    "i18next": "^27.2.16",
+    "@hookform/resolvers": "^7.1.0",
+    "i18next": "^27.2.17",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.94.0",
-    "react-i18next": "^18.0.4",
+    "react-i18next": "^18.0.5",
     "react-router": "^8.5.5",
     "zod": "^4.6.7"
   },
@@ -47,8 +47,8 @@
     "prettier": "^3.10.3",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.77.0",
-    "vite": "^8.4.5",
+    "typescript-eslint": "^8.79.0",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }
 }
