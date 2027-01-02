@@ -79,7 +79,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
 
         if message_type == "join":
             mode = content.get("mode")
-            if mode not in ("local", "online") or (mode == "local" and self.waiting):
+            if mode not in ("local", "online", "ai") or (mode != "online" and self.waiting):
                 return
             try:
                 settings = parse_game_settings(content.get("settings", {}))
@@ -88,10 +88,10 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
                     await self.send_queue_response({"type": "error", "code": "invalid_settings"})
                 return
 
-            if mode == "local":
-                await self.join_room(settings)
-            else:
+            if mode == "online":
                 await self.join_online(settings)
+            else:
+                await self.join_room(settings, versus_ai=mode == "ai")
 
         elif message_type == "leave":
             await self.leave_room(notify=True)
@@ -116,7 +116,7 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
                 return
 
             if self.side is None:
-                self.room.set_inputs(left, right)
+                self.room.set_local_inputs(left, right)
             else:
                 input_seq: int | None = None
                 if "input_seq" in content:
@@ -260,7 +260,9 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
         self.matchmaking.join(survivor)
         await remaining.register_waiting()
 
-    async def join_room(self, settings: GameSettings = DEFAULT_SETTINGS) -> None:
+    async def join_room(
+        self, settings: GameSettings = DEFAULT_SETTINGS, *, versus_ai: bool = False
+    ) -> None:
         if self.room.match_id is not None or self.room.finished:
             return
 
@@ -269,16 +271,16 @@ class GameConsumer(AsyncJsonWebsocketConsumer):
         if not isinstance(user, User):
             return
 
+        opponent = (
+            MatchParticipant(player_type=MatchPlayer.PlayerType.AI)
+            if versus_ai
+            else MatchParticipant(player_type=MatchPlayer.PlayerType.GUEST, guest_name="Player 2")
+        )
         match = await database_sync_to_async(create_match)(
-            user,
-            MatchParticipant(
-                player_type=MatchPlayer.PlayerType.GUEST,
-                guest_name="Player 2",
-            ),
-            play_mode=Match.PlayMode.LOCAL,
+            user, opponent, play_mode=Match.PlayMode.LOCAL
         )
 
-        self.room = GameRoom(settings=settings)
+        self.room = GameRoom(settings=settings, versus_ai=versus_ai)
         self.room.match_id = match.id
         self.room.connections.add(self.channel_name)
         self.room.senders[self.channel_name] = self.send_json

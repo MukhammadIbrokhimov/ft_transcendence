@@ -46,6 +46,7 @@
       "won": "You won.",
       "lost": "You lost.",
       "local": "Local game",
+      "ai": "Play vs AI",
       "localControls": "Left: W/S — Right: ↑/↓",
       "localFinished": "Game over"
     },
