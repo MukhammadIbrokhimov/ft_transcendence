@@ -20,8 +20,17 @@ const FriendsPage = () => {
   const [results, setResults] = useState<PublicUser[] | null>(null);
 
   useEffect(() => {
+    const load = () =>
+      getFriends()
+        .then((loaded) => {
+          setFriends(loaded);
+          setLoadFailed(false);
+        })
+        .catch(() => setLoadFailed(true));
     const stop = subscribeToNotifications((message) => {
-      if (message.type === "presence") {
+      if (message.type === "reconnected") {
+        load();
+      } else if (message.type === "presence") {
         const { user_id, online } = message.data;
         setFriends((current) => {
           if (current === null) {
@@ -31,9 +40,7 @@ const FriendsPage = () => {
         });
       }
     });
-    getFriends()
-      .then((loaded) => setFriends(loaded))
-      .catch(() => setLoadFailed(true));
+    load();
 
     return stop;
   }, []);
@@ -64,7 +71,10 @@ const FriendsPage = () => {
     setActionFailed(false);
     addFriend(userId)
       .then(() => getFriends())
-      .then((loaded) => setFriends(loaded))
+      .then((loaded) => {
+        setFriends(loaded);
+        setLoadFailed(false);
+      })
       .catch(() => setActionFailed(true));
   };
 

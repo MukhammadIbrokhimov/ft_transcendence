@@ -113,4 +113,26 @@ describe("FriendsPage", () => {
 
     expect(closeSocket).toHaveBeenCalledTimes(1);
   });
+
+  it("reloads the list when the socket comes back", async () => {
+    render(<FriendsPage />);
+    await screen.findByText("Bob");
+
+    vi.mocked(getFriends).mockResolvedValue([{ ...bob, online: true }]);
+    act(() => sendMessage({ type: "reconnected" }));
+
+    expect(await screen.findByText("Online")).toBeInTheDocument();
+    expect(getFriends).toHaveBeenCalledTimes(2);
+  });
+
+  it("hides the load error once a later load works", async () => {
+    vi.mocked(getFriends).mockRejectedValueOnce(new Error("500"));
+    render(<FriendsPage />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load your friends.");
+
+    act(() => sendMessage({ type: "reconnected" }));
+
+    expect(await screen.findByText("Bob")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });
