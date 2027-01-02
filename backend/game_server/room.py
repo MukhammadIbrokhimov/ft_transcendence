@@ -1,12 +1,14 @@
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
+from time import monotonic
 
+from game_engine.ai import PongAI
 from game_engine.engine import GameEngine
 from game_engine.settings import DEFAULT_SETTINGS, GameSettings
 from game_engine.state import GameState, Player
 
-from .loop import run_game_loop
+from .loop import TICK_RATE, run_game_loop
 from .messages import EndMessage, InputAck, ServerMessage
 
 logger = logging.getLogger(__name__)
@@ -14,13 +16,18 @@ logger = logging.getLogger(__name__)
 
 class GameRoom:
     def __init__(
-        self, required_players: int = 1, settings: GameSettings = DEFAULT_SETTINGS
+        self,
+        required_players: int = 1,
+        settings: GameSettings = DEFAULT_SETTINGS,
+        *,
+        versus_ai: bool = False,
     ) -> None:
         self.required_players = required_players
         self.online_user_ids: tuple[int, ...] = ()
         self.player_sides: dict[str, Player] = {}
         self.senders: dict[str, Callable[[ServerMessage], Awaitable[None]]] = {}
         self.engine = GameEngine(settings)
+        self.ai = PongAI(TICK_RATE) if versus_ai else None
         self.left_input = 0
         self.right_input = 0
         self.next_state_seq = 0
@@ -38,6 +45,9 @@ class GameRoom:
     def set_inputs(self, left: int, right: int) -> None:
         self.left_input = max(-1, min(1, left))
         self.right_input = max(-1, min(1, right))
+
+    def set_local_inputs(self, left: int, right: int) -> None:
+        self.set_inputs(left, right if self.ai is None else self.right_input)
 
     def set_player_input(
         self, channel_name: str, direction: int, input_seq: int | None = None
@@ -58,6 +68,12 @@ class GameRoom:
 
     def get_inputs(self) -> tuple[int, int]:
         return self.left_input, self.right_input
+
+    def _inputs_for_tick(self) -> tuple[int, int]:
+        if self.ai is not None:
+            direction = self.ai.get_direction(monotonic(), self.engine.get_state)
+            self.set_inputs(self.left_input, direction)
+        return self.get_inputs()
 
     def has_players(self) -> bool:
         return self.pending_result is None and len(self.connections) >= self.required_players
@@ -94,7 +110,7 @@ class GameRoom:
         task = asyncio.create_task(
             run_game_loop(
                 engine=self.engine,
-                get_inputs=self.get_inputs,
+                get_inputs=self._inputs_for_tick,
                 broadcast=broadcast,
                 has_players=self._should_run,
             )
