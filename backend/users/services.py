@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from users.achievements import unlock_ai_achievements, unlock_online_achievements
 from users.models import Match, MatchPlayer, PlayerStats, User
+from users.tournaments import advance_winner, begin_match
 
 
 @dataclass(frozen=True)
@@ -215,6 +216,7 @@ def finish_match(
         ):
             unlock_ai_achievements(ai_winner.user_id)
 
+    advance_winner(match)
     return match
 
 
@@ -233,3 +235,10 @@ def cancel_match(match_id: int) -> Match:
     match.save(update_fields=["status", "finished_at"])
 
     return match
+
+
+@transaction.atomic
+def forfeit_no_show(match_id: int, winner_slot: int) -> Match:
+    """Give a pending match to the only player who showed up"""
+    begin_match(match_id)
+    return finish_match(match_id, 0, 0, Match.EndReason.FORFEIT, winner_slot=winner_slot)

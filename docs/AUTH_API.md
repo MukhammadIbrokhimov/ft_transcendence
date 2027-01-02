@@ -196,7 +196,18 @@ A tournament looks like this (used in the responses below):
 
 ### `GET /api/tournaments/{id}`
 
-- 200: the tournament (any state).
+- 200: the tournament (any state), plus its `matches` (empty until it starts), semifinals first. Use it to find your `match_id` if you missed the `tournament_match_ready` notification, and to draw the bracket:
+
+```json
+"matches": [
+  {"id": 13, "round_number": 1, "status": "pending", "next_match": 12,
+   "players": [{"slot": 1, "user": 5, "display_name": "Ana", "score": 0, "is_winner": false, ...}, ...]},
+  {"id": 12, "round_number": 2, "status": "pending", "next_match": null, "players": []}
+]
+```
+
+`players` are in slot order (slot 1 plays `left`). A later match has fewer than 2 players until
+the matches before it finish.
 - 404: no tournament with that id.
 
 ### `POST /api/tournaments`
@@ -264,3 +275,24 @@ A friend came online (first tab opened) or went offline (last tab closed):
     {"type": "presence", "data": {"user_id": 2, "online": true}}
 
 Opening a second tab or closing one of several sends nothing: the friend is still online. To build the online list: open the socket first, then `GET /api/friends` for the current state, then apply `presence` messages as they come.
+
+
+### `tournament_match_ready`
+
+Your next tournament match has both players. Sent to the two players of a first-round match
+when the tournament starts (`POST /api/tournaments/{id}/start`), and to the two players of a
+later match as soon as its second player is known (the winners move on automatically when a
+match ends):
+
+    {"type": "tournament_match_ready", "data": {"tournament_id": 3, "match_id": 12, "round_number": 2}}
+
+Use `match_id` to join the game: send `{"type":"join","mode":"tournament","match_id":12}` on the
+`/ws/game/` WebSocket (see "Remote matchmaking" in the README).
+
+### `tournament_finished`
+
+The final ended. Sent to every participant of the tournament:
+
+    {"type": "tournament_finished", "data": {"tournament_id": 3, "winner_id": 7}}
+
+`GET /api/tournaments/{id}` now shows `"state": "finished"`.

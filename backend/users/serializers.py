@@ -220,3 +220,28 @@ class TournamentSerializer(serializers.ModelSerializer[Tournament]):
     def get_players(self, obj: Tournament) -> list[Any]:
         participants = obj.participants.select_related("user").order_by("registered_at", "id")
         return [PublicUserSerializer(p.user).data for p in participants]
+
+
+class TournamentMatchSerializer(serializers.ModelSerializer[Match]):
+    players = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Match
+        fields = ["id", "round_number", "status", "next_match", "players"]
+
+    @extend_schema_field(MatchPlayerSerializer(many=True))
+    def get_players(self, obj: Match) -> list[Any]:
+        seats = obj.players.order_by("slot")
+        return [MatchPlayerSerializer(seat).data for seat in seats]
+
+
+class TournamentDetailSerializer(TournamentSerializer):
+    matches = serializers.SerializerMethodField()
+
+    class Meta(TournamentSerializer.Meta):
+        fields = [*TournamentSerializer.Meta.fields, "matches"]
+
+    @extend_schema_field(TournamentMatchSerializer(many=True))
+    def get_matches(self, obj: Tournament) -> list[Any]:
+        matches = obj.matches.order_by("round_number", "id")
+        return [TournamentMatchSerializer(match).data for match in matches]
