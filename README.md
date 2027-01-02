@@ -89,10 +89,14 @@ _TODO (SCRUM-51): schema diagram, tables and relations._
 
 _TODO (SCRUM-27): features with owner per feature._
 
+### AI opponent
+
+Choose **Play vs AI** to control the left paddle against the server's right paddle. The AI estimates incoming shots from snapshots taken at most once per second and simulates holding and releasing movement keys, with reaction delays and aiming mistakes. Clients can start this local mode with `{"type":"join","mode":"ai"}` and the optional game settings below.
+
 ### Remote matchmaking
 
 - Send `{"type":"join","mode":"online"}` on the authenticated `/ws/game/` WebSocket to join the first-come, first-served queue for your settings. The server sends `waiting` while queued and `matched` with `match_id` and `side` (`left` or `right`) when paired. A failed pairing can send `waiting` again.
-- Both local and online `join` messages accept an optional `settings` object with `ball_speed` (2–10), `paddle_height` (integer, 50–200), `power_ups` (boolean hook for power-up logic), and `map` (`classic`, 800×600, or `wide`, 960×480). Omitted fields use the defaults of 5, 100, `false`, and `classic`. Invalid settings receive `invalid_settings`. The server includes the effective settings and dimensions in `state.settings` so clients can render the chosen court and paddles.
+- All `join` modes accept an optional `settings` object with `ball_speed` (2–10), `paddle_height` (integer, 50–200), `power_ups` (boolean hook for power-up logic), and `map` (`classic`, 800×600, or `wide`, 960×480). Omitted fields use the defaults of 5, 100, `false`, and `classic`. Invalid settings receive `invalid_settings`. The server includes the effective settings and dimensions in `state.settings` so clients can render the chosen court and paddles.
 - Every `input` requires `left` and `right` integers (`-1`, `0`, or `1`). Put your direction in the field for your assigned side, for example `{"type":"input","left":0,"right":1,"input_seq":0}` for the right player. Once a player starts numbering inputs, the server accepts only strictly increasing safe nonnegative `input_seq` values from that player.
 - Online `state` messages have a `state_seq` starting at `0` and `input_ack` with the latest input sequence applied per side (`null` until numbered input arrives). The browser buffers about 50 ms for interpolation. Send `{"type":"leave"}` to leave or forfeit immediately, or to retry saving after a `match_save_failed` error. The server sends `end` after a successful save. Duplicate joins receive `already_queued` or `already_in_match` errors.
 - When a socket disconnects during an online match, the server freezes play and sends `paused` to the remaining player. Reconnect with the same account and send `{"type":"resume","match_id":123}` within 15 seconds. If the previous socket is still attached, `resume_pending` tells the client to retry. Once both players are connected, the server sends `resumed` with each player's `side` and last `input_ack`, then continues the same match. The first player whose deadline expires loses by forfeit. The browser remembers the match across reloads in the same tab and offers Leave again once connected.
