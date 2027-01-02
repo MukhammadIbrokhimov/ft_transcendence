@@ -219,7 +219,7 @@ def test_failed_loop_is_logged_and_released(
     records = [record for record in caplog.records if record.name == "game_server.room"]
     assert len(records) == 1
     assert records[0].getMessage() == "Game loop failed for match 42"
-    assert records[0].exc_info is not None
+    assert records[0].exc_info
     assert records[0].exc_info[1] is failure
 
 
