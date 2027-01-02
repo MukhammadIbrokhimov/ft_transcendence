@@ -83,7 +83,143 @@ _TODO (SCRUM-26): justification of each major choice._
 
 ## Database Schema
 
-_TODO (SCRUM-51): schema diagram, tables and relations._
+The application uses PostgreSQL 17 with the Django ORM to store users, friendships, matches, tournaments, player statistics, and achievements.
+
+### Entity Relationship Diagram
+
+The diagram shows the main application tables, their key fields, and relationships.
+
+```mermaid
+erDiagram
+    USER {
+        bigint id PK
+        varchar username UK
+        varchar email UK
+        varchar display_name
+        varchar password
+        bigint github_id UK
+        varchar photo
+    }
+
+    FRIENDSHIP {
+        bigint id PK
+        bigint user_1_id FK
+        bigint user_2_id FK
+        timestamp created_at
+    }
+
+    FRIEND_REQUEST {
+        bigint id PK
+        bigint sender_id FK
+        bigint receiver_id FK
+        timestamp created_at
+    }
+
+    MATCH {
+        bigint id PK
+        varchar play_mode
+        varchar game_mode
+        varchar status
+        varchar end_reason
+        bigint tournament_id FK
+        bigint next_match_id FK
+        integer round_number
+        timestamp started_at
+        timestamp finished_at
+    }
+
+    MATCH_PLAYER {
+        bigint id PK
+        bigint match_id FK
+        bigint user_id FK
+        smallint slot
+        varchar player_type
+        varchar guest_name
+        integer score
+        boolean is_winner
+    }
+
+    TOURNAMENT {
+        bigint id PK
+        varchar name
+        varchar state
+        integer number_of_players
+        bigint winner_user_id FK
+    }
+
+    TOURNAMENT_PARTICIPANT {
+        bigint id PK
+        bigint tournament_id FK
+        bigint user_id FK
+        timestamp registered_at
+    }
+
+    PLAYER_STATS {
+        bigint id PK
+        bigint user_id FK,UK
+        integer wins
+        integer losses
+    }
+
+    ACHIEVEMENT {
+        bigint id PK
+        varchar code UK
+        varchar name
+        varchar description
+    }
+
+    USER_ACHIEVEMENT {
+        bigint id PK
+        bigint user_id FK
+        bigint achievement_id FK
+        timestamp unlocked_at
+    }
+
+    USER ||--o{ FRIENDSHIP : user_1
+    USER ||--o{ FRIENDSHIP : user_2
+    USER ||--o{ FRIEND_REQUEST : sender
+    USER ||--o{ FRIEND_REQUEST : receiver
+    USER |o--o{ MATCH_PLAYER : plays
+    MATCH ||--o{ MATCH_PLAYER : contains
+    TOURNAMENT |o--o{ MATCH : includes
+    MATCH |o--o{ MATCH : next_match
+    USER |o--o{ TOURNAMENT : winner
+    USER ||--o{ TOURNAMENT_PARTICIPANT : registers
+    TOURNAMENT ||--o{ TOURNAMENT_PARTICIPANT : has
+    USER ||--o| PLAYER_STATS : has
+    USER ||--o{ USER_ACHIEVEMENT : unlocks
+    ACHIEVEMENT ||--o{ USER_ACHIEVEMENT : awarded
+```
+
+### Main Tables
+
+| Table | Purpose | Key fields and types |
+|---|---|---|
+| `users_user` | User accounts and profiles | `id` (BIGINT, PK), `username` (VARCHAR(150), unique), `email` (VARCHAR(254), unique), `display_name` (VARCHAR(150)), `password` (VARCHAR(128)), `github_id` (BIGINT, nullable, unique) |
+| `users_friendship` | Accepted friendships | `user_1_id`, `user_2_id` (BIGINT, FK), `created_at` (TIMESTAMP) |
+| `users_friendrequest` | Pending friend requests | `sender_id`, `receiver_id` (BIGINT, FK), `created_at` (TIMESTAMP) |
+| `users_match` | Match configuration, status, and result | `play_mode` (VARCHAR(10)), `game_mode` (VARCHAR(20)), `status` (VARCHAR(20)), `end_reason` (VARCHAR(10), nullable), `tournament_id`, `next_match_id` (BIGINT, nullable FK), `started_at`, `finished_at` (TIMESTAMP, nullable) |
+| `users_matchplayer` | Match participants and scores | `match_id` (BIGINT, FK), `user_id` (BIGINT, nullable FK), `slot` (SMALLINT), `player_type` (VARCHAR(10)), `score` (INTEGER), `is_winner` (BOOLEAN) |
+| `users_tournament` | Tournament configuration and winner | `name` (VARCHAR(150)), `state` (VARCHAR(20)), `number_of_players` (INTEGER), `winner_user_id` (BIGINT, nullable FK) |
+| `users_tournamentparticipant` | Tournament registrations | `tournament_id`, `user_id` (BIGINT, FK), `registered_at` (TIMESTAMP) |
+| `users_playerstats` | Online match statistics | `user_id` (BIGINT, unique FK), `wins`, `losses` (INTEGER) |
+| `users_achievement` | Available achievements | `code` (VARCHAR(20), unique), `name` (VARCHAR(100)), `description` (VARCHAR(255)) |
+| `users_userachievement` | Unlocked achievements | `user_id`, `achievement_id` (BIGINT, FK), `unlocked_at` (TIMESTAMP) |
+
+All tables have an `id` primary key. Only key fields are listed for readability.
+
+### Relationships and Constraints
+
+- **User accounts:** Email addresses and display names are unique regardless of letter case.
+- **Users and friendships:** Friendships connect two users through `user_1_id` and `user_2_id`. User IDs are stored in ascending order, and each pair must be unique. Friend requests also prevent duplicate pending requests between the same two users.
+- **Matches and players:** Each match is designed for two participants, represented by `MatchPlayer` rows. Each participant occupies a unique slot and can be a registered user, guest, or AI opponent.
+- **Tournaments:** A tournament has many registrations and can contain multiple matches. Each user can register only once per tournament. Matches can also reference their next match in the tournament bracket.
+- **Player statistics:** Each registered user can have at most one `PlayerStats` record containing their online wins and losses.
+- **Achievements:** Each achievement has a unique code. `UserAchievement` links users to unlocked achievements, with a unique `(user_id, achievement_id)` constraint to prevent duplicate unlocks.
+
+The diagram covers the application's `users` models. Django's built-in authentication, permissions, sessions, and migration-tracking tables are omitted for clarity.
+
+The database schema is maintained in `backend/users/migrations/`.
 
 ## Features List
 
