@@ -23,7 +23,19 @@
       "title": "Sign up"
     },
     "profile": {
-      "title": "Profile"
+      "title": "Profile",
+      "username": "Username",
+      "email": "Email",
+      "displayName": "Display Name",
+      "avatar": "Profile Picture",
+      "chooseAvatar": "Choose image",
+      "save": "Save Changes",
+      "saving": "Saving…",
+      "uploading": "Uploading…",
+      "uploadProgress": "Upload progress",
+      "success": "Profile updated successfully.",
+      "invalidImage": "Please select a PNG, JPEG, or WEBP image.",
+      "imageTooLarge": "Image must be 2 MB or smaller."
     },
     "game": {
       "title": "Pong",
@@ -116,7 +128,8 @@
     "usernameExists": "This username is already taken",
     "emailExists": "This email is already taken",
     "passwordCommon": "Password is too common",
-    "invalidCredentials": "Invalid email or password."
+    "invalidCredentials": "Invalid email or password.",
+    "profileUpdate": "Could not update profile. Please try again."
   },
   "common": {
     "loading": "Loading...",

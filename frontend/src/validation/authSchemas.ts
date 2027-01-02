@@ -41,5 +41,15 @@ export const signupSchema = z
     path: ["confirmPassword"],
   });
 
+// profileSchema
+export const profileSchema = z.object({
+  display_name: z
+    .string()
+    .trim()
+    .min(1, "validation.displayNameRequired")
+    .max(150, "validation.displayNameMaxLength"),
+});
+
 export type LoginFormData = z.infer<typeof loginSchema>;
 export type SignupFormData = z.infer<typeof signupSchema>;
+export type ProfileFormData = z.infer<typeof profileSchema>;
