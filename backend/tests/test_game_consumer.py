@@ -1,6 +1,7 @@
 # mypy: disable-error-code="no-untyped-call"
 import asyncio
 import json
+from collections.abc import Callable
 from math import hypot
 from typing import cast
 
@@ -10,12 +11,13 @@ from django.contrib.auth.models import AnonymousUser
 from django.db import OperationalError
 from django.test import override_settings
 
+from game_engine.ai import PongAI
 from game_engine.settings import DEFAULT_SETTINGS, GameSettings
-from game_engine.state import Player
+from game_engine.state import GameState, Player
 from game_server.consumer import GameConsumer
 from game_server.matchmaking import MatchmakingQueue, WaitingPlayer
 from game_server.messages import MAX_INPUT_SEQ, InputAck, ServerMessage, StateMessage
-from users.models import Achievement, Match, PlayerStats, Tournament, User
+from users.models import Achievement, Match, MatchPlayer, PlayerStats, Tournament, User
 from users.services import finish_match
 from users.tournaments import join_tournament, start_tournament
 
@@ -174,6 +176,98 @@ def test_game_websocket(player: User) -> None:
     assert participants[0].user == player
     assert participants[0].is_winner is False
     assert participants[1].is_winner is True
+
+
+@override_settings(
+    CHANNEL_LAYERS={
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer",
+        }
+    }
+)
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("winner", ["left", "right"])
+def test_ai_match_uses_local_inputs_and_saves_result(
+    player: User, monkeypatch: pytest.MonkeyPatch, winner: Player
+) -> None:
+    def hold_up(_ai: PongAI, _now: float, _observe: Callable[[], GameState]) -> int:
+        return -1
+
+    monkeypatch.setattr(PongAI, "get_direction", hold_up)
+
+    async def run() -> None:
+        consumer, socket = await connect_player(player)
+        try:
+            await send_message(socket, {"type": "join", "mode": "ai", "settings": CUSTOM_SETTINGS})
+            initial = cast(StateMessage, json.loads((await socket.receive_output())["text"]))
+            assert initial["type"] == "state"
+            assert "state_seq" not in initial
+            assert "input_ack" not in initial
+            assert initial["state"]["settings"] == CUSTOM_GAME_SETTINGS.to_state()
+
+            room = consumer.room
+            task = room.loop_task
+            assert room.ai is not None
+            assert task is not None
+            paddle_center_y = (
+                CUSTOM_GAME_SETTINGS.height - CUSTOM_GAME_SETTINGS.paddle_height
+            ) // 2
+            assert initial["state"]["left_paddle"]["y"] == paddle_center_y
+            assert (
+                initial["state"]["right_paddle"]["y"]
+                == paddle_center_y - CUSTOM_GAME_SETTINGS.paddle_speed
+            )
+
+            await send_message(socket, {"type": "join", "mode": "local"})
+            await send_message(socket, {"type": "input", "left": 1, "right": 1})
+
+            async with asyncio.timeout(2):
+                while True:
+                    message = cast(
+                        StateMessage, json.loads((await socket.receive_output())["text"])
+                    )
+                    assert message["type"] == "state"
+                    if message["state"]["left_paddle"]["y"] > paddle_center_y:
+                        assert (
+                            message["state"]["right_paddle"]["y"]
+                            < initial["state"]["right_paddle"]["y"]
+                        )
+                        break
+
+            assert consumer.room is room
+            assert room.loop_task is task
+            assert room.get_inputs() == (1, -1)
+
+            while room.engine.score.get_winner() is None:
+                room.engine.score.add_point(winner)
+
+            end = await receive_end(socket)
+            assert end["winner"] == winner
+            assert end["reason"] == "win"
+            await asyncio.wait_for(task, timeout=1)
+            assert room.finished
+        finally:
+            await disconnect_player(socket)
+
+        assert room.loop_task is None
+
+    asyncio.run(run())
+
+    match = Match.objects.get()
+    assert match.play_mode == Match.PlayMode.LOCAL
+    assert match.game_mode == Match.GameMode.SINGLE_PLAYER
+    assert match.status == Match.Status.FINISHED
+    assert match.end_reason == Match.EndReason.SCORE
+
+    human, ai = match.players.order_by("slot")
+    assert human.player_type == MatchPlayer.PlayerType.USER
+    assert human.user == player
+    assert human.is_winner == (winner == "left")
+    assert ai.player_type == MatchPlayer.PlayerType.AI
+    assert ai.user_id is None
+    assert ai.guest_name is None
+    assert ai.is_winner == (winner == "right")
+    assert not PlayerStats.objects.filter(user=player).exists()
 
 
 @override_settings(
@@ -1580,7 +1674,7 @@ def test_online_finish_failure_preserves_result_for_retry(
 
     asyncio.run(run())
     assert any(
-        entry.exc_info is not None and isinstance(entry.exc_info[1], OperationalError)
+        entry.exc_info and isinstance(entry.exc_info[1], OperationalError)
         for entry in caplog.records
     )
     match = Match.objects.get()
@@ -2300,3 +2394,56 @@ def test_tournament_start_drops_the_players_online_queue_tabs() -> None:
             await disconnect_player(socket)
 
     asyncio.run(run())
+
+
+@override_settings(CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}})
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("isolated_matchmaking")
+def test_tournament_join_while_in_the_online_queue_is_an_error() -> None:
+    players, semi = tournament_semifinal()
+
+    async def run() -> None:
+        _, socket = await connect_player(players[0])
+        await send_message(socket, {"type": "join", "mode": "online"})
+        assert json.loads((await socket.receive_output())["text"])
+
+        await send_message(socket, {"type": "join", "mode": "tournament", "match_id": semi.id})
+        message = json.loads((await socket.receive_output())["text"])
+        assert message == {"type": "error", "code": "already_queued"}
+        await disconnect_player(socket)
+
+    asyncio.run(run())
+
+
+@override_settings(CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}})
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("isolated_matchmaking")
+def test_tournament_start_db_failure_is_reported_to_both(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def broken_begin(match_id: int) -> None:
+        raise OperationalError("database is down")
+
+    monkeypatch.setattr("game_server.consumer.begin_match", broken_begin)
+    players, semi = tournament_semifinal()
+
+    async def run() -> None:
+        _, left_socket = await connect_player(players[0])
+        _, right_socket = await connect_player(players[1])
+        await send_message(left_socket, {"type": "join", "mode": "tournament", "match_id": semi.id})
+        assert json.loads((await left_socket.receive_output())["text"]) == {"type": "waiting"}
+        await send_message(
+            right_socket, {"type": "join", "mode": "tournament", "match_id": semi.id}
+        )
+
+        for socket in (left_socket, right_socket):
+            message = json.loads((await socket.receive_output())["text"])
+            assert message == {"type": "error", "code": "match_save_failed"}
+        assert GameConsumer.tournament_waiting == {}
+
+        await disconnect_player(right_socket)
+        await disconnect_player(left_socket)
+
+    asyncio.run(run())
+    semi.refresh_from_db()
+    assert semi.status == Match.Status.PENDING

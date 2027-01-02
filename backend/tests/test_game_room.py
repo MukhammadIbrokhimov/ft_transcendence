@@ -22,6 +22,15 @@ def test_set_inputs() -> None:
     assert room.get_inputs() == (-1, 1)
 
 
+def test_ai_room_reserves_right_paddle_for_the_bot() -> None:
+    room = GameRoom(versus_ai=True)
+    room.set_inputs(left=0, right=-1)
+
+    room.set_local_inputs(left=1, right=1)
+
+    assert room.get_inputs() == (1, -1)
+
+
 def test_input_clamping() -> None:
     room = GameRoom()
 
@@ -210,7 +219,7 @@ def test_failed_loop_is_logged_and_released(
     records = [record for record in caplog.records if record.name == "game_server.room"]
     assert len(records) == 1
     assert records[0].getMessage() == "Game loop failed for match 42"
-    assert records[0].exc_info is not None
+    assert records[0].exc_info
     assert records[0].exc_info[1] is failure
 
 
