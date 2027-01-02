@@ -255,7 +255,15 @@ Choose **Play vs AI** to control the left paddle against the server's right padd
 | Game statistics & match history | Minor | 1 | [ca-atcode](https://github.com/ca-atcode) + [habibma](https://github.com/habibma) |
 | **Total** | | **17** | |
 
-_TODO (SCRUM-27, SCRUM-52, SCRUM-80): implementation notes and justification per module._
+_TODO (SCRUM-27, SCRUM-80): implementation notes and justification per module._
+
+### Object-Relational Mapping (ORM)
+
+The backend uses Django's ORM with PostgreSQL to manage application data through Python models and QuerySets instead of raw SQL.
+
+The database models are defined in `backend/users/models.py`, with schema changes tracked in `backend/users/migrations/`.
+
+The database health check uses a simple `SELECT 1` query to verify connectivity. CI checks for missing migrations using `makemigrations --check --dry-run`.
 
 ## Individual Contributions
 
